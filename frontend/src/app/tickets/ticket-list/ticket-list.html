@@ -21,46 +21,60 @@
 }
 
 <div class="toolbar">
-  <label class="search-field">
-    Search
-    <input
-      type="search"
-      autocomplete="off"
-      [placeholder]="isAdmin() ? 'Title, description, requester or category' : 'Title, description or category'"
-      (input)="onSearch($any($event.target).value)"
-    />
-  </label>
-  <label>
-    Status
-    <select (change)="setStatus($any($event.target).value)">
-      <option value="">All statuses</option>
-      @for (s of statuses; track s) {
-        <option [value]="s">{{ label(s) }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    Priority
-    <select (change)="setPriority($any($event.target).value)">
-      <option value="">All priorities</option>
-      @for (p of priorities; track p) {
-        <option [value]="p">{{ p.toLowerCase() }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    Category
-    <select (change)="setCategory($any($event.target).value)">
-      <option value="">All categories</option>
-      @for (c of categories(); track c.id) {
-        <option [value]="c.id">{{ c.name }}</option>
-      }
-    </select>
-  </label>
+  <div class="toolbar-top">
+    <label class="search-field">
+      Search
+      <input
+        type="search"
+        autocomplete="off"
+        [placeholder]="isAdmin() ? 'Title, description, requester or category' : 'Title, description or category'"
+        (input)="onSearch($any($event.target).value)"
+      />
+    </label>
 
-  <div class="segmented" role="group" aria-label="Which tickets to show">
-    <button type="button" [attr.aria-pressed]="!archivedView()" (click)="showArchived(false)">Active</button>
-    <button type="button" [attr.aria-pressed]="archivedView()" (click)="showArchived(true)">Archived</button>
+    <div class="segmented" role="group" aria-label="Which tickets to show">
+      <button type="button" [attr.aria-pressed]="!archivedView()" (click)="showArchived(false)">Active</button>
+      <button type="button" [attr.aria-pressed]="archivedView()" (click)="showArchived(true)">Archived</button>
+    </div>
+  </div>
+
+  <div class="toolbar-filters">
+    <label>
+      Status
+      <select (change)="setStatus($any($event.target).value)">
+        <option value="">All statuses</option>
+        @for (s of visibleStatuses(); track s) {
+          <option [value]="s">{{ label(s) }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Priority
+      <select (change)="setPriority($any($event.target).value)">
+        <option value="">All priorities</option>
+        @for (p of priorities; track p) {
+          <option [value]="p">{{ p.toLowerCase() }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Category
+      <select (change)="setCategory($any($event.target).value)">
+        <option value="">All categories</option>
+        @for (c of categories(); track c.id) {
+          <option [value]="c.id">{{ c.name }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Sort
+      <select (change)="setSort($any($event.target).value)">
+        <option value="">{{ archivedView() ? 'Recently updated' : 'Priority first' }}</option>
+        <option value="updated">Recently updated</option>
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+      </select>
+    </label>
   </div>
 </div>
 
@@ -145,6 +159,12 @@
               } @else if (isAdmin() && t.archivedByOwner) {
                 <span class="chip">Archived by requester</span>
               }
+              @if (t.escalatedAt && t.status === 'NEW') {
+                <span class="chip warn">Overdue</span>
+              }
+              @if (isAdmin() && t.awaitingAdminReply && t.status !== 'CLOSED') {
+                <span class="chip">Needs reply</span>
+              }
             </td>
             <td class="hide-sm"><span class="chip">{{ categoryLabel(t.category) }}</span></td>
             @if (isAdmin()) {
@@ -175,9 +195,11 @@
                       </button>
                       <button type="button" class="btn sm" (click)="cancelDelete()">Cancel</button>
                     } @else {
-                      <button type="button" class="btn sm" [disabled]="busyId() !== null" (click)="archive(t)">
-                        {{ isArchived(t) ? 'Unarchive' : 'Archive' }}
-                      </button>
+                      @if (t.status !== 'CLOSED') {
+                        <button type="button" class="btn sm" [disabled]="busyId() !== null" (click)="archive(t)">
+                          {{ isArchived(t) ? 'Unarchive' : 'Archive' }}
+                        </button>
+                      }
                       @if (!isAdmin()) {
                         <button type="button" class="btn sm" [disabled]="busyId() !== null" (click)="askDelete(t.id)">
                           Delete

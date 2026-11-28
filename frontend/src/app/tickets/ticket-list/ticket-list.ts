@@ -55,6 +55,9 @@ export class TicketList implements OnInit {
 
   /** Look at the archive (users: their own, admins: the admins') instead of the active tickets. */
   protected readonly archivedView = signal(false);
+  protected readonly visibleStatuses = computed(() =>
+    this.archivedView() ? STATUSES : STATUSES.filter((s) => s !== 'CLOSED'),
+  );
 
   /** What the search box was applied with (after a short pause in typing). */
   protected readonly searchTerm = signal('');
@@ -86,6 +89,7 @@ export class TicketList implements OnInit {
   private status: Status | '' = '';
   private priority: Priority | '' = '';
   private categoryId: number | '' = '';
+  private sort: 'priority' | 'newest' | 'oldest' | 'updated' | '' = '';
   private request?: Subscription;
 
   constructor() {
@@ -144,9 +148,18 @@ export class TicketList implements OnInit {
     this.load();
   }
 
+  protected setSort(value: string): void {
+    this.sort = value as 'priority' | 'newest' | 'oldest' | 'updated' | '';
+    this.page.set(0);
+    this.load();
+  }
+
   protected showArchived(archived: boolean): void {
     if (this.archivedView() === archived) return;
     this.archivedView.set(archived);
+    if (!archived && this.status === 'CLOSED') {
+      this.status = '';
+    }
     this.page.set(0);
     this.load();
   }
@@ -184,6 +197,7 @@ export class TicketList implements OnInit {
         categoryId: this.categoryId,
         archived: this.archivedView(),
         search: this.searchTerm(),
+        sort: this.sort,
         page: this.page(),
         size: this.size(),
       })

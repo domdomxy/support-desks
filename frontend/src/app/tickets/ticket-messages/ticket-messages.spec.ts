@@ -110,4 +110,37 @@ describe('TicketMessages', () => {
     expect(notice.querySelector('.avatar')).toBeNull();
     expect(root.querySelectorAll('.message.mine, .message.theirs').length).toBe(1); // only Amira's own message
   });
+
+  it('uses an arrow-only send button and expands a single-line input as text grows', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush([]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const textarea = root.querySelector('textarea') as HTMLTextAreaElement;
+    const sendButton = root.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(textarea.getAttribute('rows')).toBe('1');
+    expect(sendButton.getAttribute('aria-label')).toBe('Send message');
+    expect(sendButton.textContent?.trim()).toBe('');
+    expect(sendButton.querySelector('svg')).not.toBeNull();
+
+    // Growing content expands height up to the max cap, and sending resets it
+    Object.defineProperty(textarea, 'scrollHeight', { value: 96, configurable: true });
+    textarea.value = 'A longer message that wraps onto multiple lines';
+    textarea.dispatchEvent(new Event('input'));
+    expect(textarea.style.height).toBe('96px');
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true }));
+    http.expectNone({ method: 'POST', url: `${API_URL}/tickets/7/messages` });
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const post = http.expectOne({ method: 'POST', url: `${API_URL}/tickets/7/messages` });
+    post.flush({ id: 1, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: textarea.value, automated: false, createdAt: '2026-11-28T10:06:00Z' });
+    fixture.detectChanges();
+    expect(textarea.style.height).toBe('');
+  });
 });

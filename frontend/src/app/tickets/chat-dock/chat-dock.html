@@ -25,7 +25,7 @@
   </header>
 
   @if (!minimized) {
-    <a [routerLink]="['/tickets', t.id]" class="chat-more">
+    <a [routerLink]="['/tickets', t.id]" class="chat-more" (click)="chat.closeAll()">
       <span>View ticket details</span>
       <span aria-hidden="true">→</span>
     </a>

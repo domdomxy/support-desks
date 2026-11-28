@@ -19,6 +19,7 @@ import { errorMessage } from '../../core/http-error';
 export class TicketMessages {
   private readonly conversations = inject(ConversationService);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
+  private readonly composerInput = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
   private readonly conversation = signal<Conversation | null>(null);
   private readonly sendError = signal<string | null>(null);
 
@@ -65,6 +66,23 @@ export class TicketMessages {
     this.send();
   }
 
+  protected onEnter(event: Event): void {
+    const key = event as KeyboardEvent;
+    if (key.shiftKey || key.ctrlKey || key.metaKey) return;
+    event.preventDefault();
+    this.send();
+  }
+
+  protected resizeComposer(): void {
+    const el = this.composerInput()?.nativeElement;
+    if (!el) return;
+    el.style.height = 'auto';
+    const max = 140;
+    const next = Math.min(el.scrollHeight, max);
+    if (next > 0) el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+  }
+
   protected send(): void {
     const body = this.draft.value.trim();
     if (!body || this.draft.invalid || this.sending()) return;
@@ -73,6 +91,7 @@ export class TicketMessages {
     this.conversations.send(this.ticketId(), body).subscribe({
       next: () => {
         this.draft.reset();
+        this.resetComposerSize();
         this.sendError.set(null);
         this.sending.set(false);
       },
@@ -81,6 +100,13 @@ export class TicketMessages {
         this.sending.set(false);
       },
     });
+  }
+
+  private resetComposerSize(): void {
+    const el = this.composerInput()?.nativeElement;
+    if (!el) return;
+    el.style.height = '';
+    el.style.overflowY = 'hidden';
   }
 
   private scrollToEnd(): void {

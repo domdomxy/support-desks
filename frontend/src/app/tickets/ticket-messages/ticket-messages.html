@@ -58,23 +58,30 @@
   } @else {
     <form class="composer" (submit)="onSubmit($event)">
       <label>
-        <span [class.sr-only]="compact()">Your message</span>
+        <span class="sr-only">Your message</span>
         <textarea
+          #composerInput
           [formControl]="draft"
-          [attr.rows]="compact() ? 2 : 3"
+          rows="1"
           placeholder="Write a message…"
           maxlength="2000"
+          (input)="resizeComposer()"
+          (keydown.enter)="onEnter($event)"
           (keydown.control.enter)="send()"
         ></textarea>
       </label>
-      <div class="actions">
-        <button type="submit" class="btn primary" [disabled]="sending() || draft.invalid">
-          {{ sending() ? 'Sending…' : 'Send message' }}
-        </button>
-        @if (!compact()) {
-          <span class="muted hint">Ctrl+Enter also sends.</span>
-        }
-      </div>
+      <button
+        type="submit"
+        class="btn primary send-btn"
+        aria-label="Send message"
+        title="Send message"
+        [disabled]="sending() || draft.invalid"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14" />
+          <path d="m13 6 6 6-6 6" />
+        </svg>
+      </button>
     </form>
   }
 </section>

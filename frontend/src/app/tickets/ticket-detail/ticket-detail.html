@@ -1,31 +1,34 @@
-<a routerLink="/" class="back-link"><span aria-hidden="true">←</span> Back to tickets</a>
+@if (!details()) {
+  <a routerLink="/" class="back-link"><span aria-hidden="true">←</span> Back to tickets</a>
+}
 
 @if (error()) {
   <div class="alert error" role="alert">{{ error() }}</div>
 }
 
 @if (details(); as d) {
-  <header class="ticket-head">
-    <p class="ticket-id">Ticket #{{ d.ticket.id }}</p>
-    <h1>{{ d.ticket.title }}</h1>
-    <div class="meta">
-      <span [class]="'badge ' + d.ticket.priority">{{ d.ticket.priority.toLowerCase() }} priority</span>
-      <span [class]="'status ' + d.ticket.status">{{ label(d.ticket.status) }}</span>
-      <span class="chip">{{ categoryLabel(d.ticket.category) }}</span>
-    </div>
-
-    <ol class="status-track" aria-label="Ticket progress">
-      @for (step of track; track step; let i = $index) {
-        @let state = stage(step, d.ticket.status);
-        <li [class]="state" [style.--i]="i" [attr.aria-current]="state === 'current' ? 'step' : null">
-          {{ label(step) }}
-        </li>
-      }
-    </ol>
-  </header>
-
   <div class="ticket-layout">
     <div class="ticket-main">
+      <header class="ticket-head">
+        <a routerLink="/" class="back-link"><span aria-hidden="true">←</span> Back to tickets</a>
+        <p class="ticket-id">Ticket #{{ d.ticket.id }}</p>
+        <h1>{{ d.ticket.title }}</h1>
+        <div class="meta">
+          <span [class]="'badge ' + d.ticket.priority">{{ d.ticket.priority.toLowerCase() }} priority</span>
+          <span [class]="'status ' + d.ticket.status">{{ label(d.ticket.status) }}</span>
+          <span class="chip">{{ categoryLabel(d.ticket.category) }}</span>
+        </div>
+
+        <ol class="status-track" aria-label="Ticket progress">
+          @for (step of track; track step; let i = $index) {
+            @let state = stage(step, d.ticket.status);
+            <li [class]="state" [style.--i]="i" [attr.aria-current]="state === 'current' ? 'step' : null">
+              {{ label(step) }}
+            </li>
+          }
+        </ol>
+      </header>
+
       <div class="ticket-search">
         <label class="sr-only" for="ticket-search">Search in this ticket</label>
         <input
@@ -42,7 +45,9 @@
         <h2>Description</h2>
         <p class="description">@for (s of highlight(d.ticket.description, search()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
       </section>
+    </div>
 
+    <div class="ticket-center">
       <app-ticket-messages [ticketId]="d.ticket.id" [closed]="d.ticket.status === 'CLOSED'" [query]="search()" />
     </div>
 
@@ -61,6 +66,12 @@
             <dt>Created</dt>
             <dd>{{ d.ticket.createdAt | date: 'dd MMM yyyy, HH:mm' }}</dd>
           </div>
+          @if (d.ticket.status !== 'CLOSED') {
+            <div>
+              <dt>Turn</dt>
+              <dd class="muted">{{ d.ticket.awaitingAdminReply ? 'Waiting for support' : 'Waiting for requester' }}</dd>
+            </div>
+          }
         </dl>
       </section>
 
@@ -79,6 +90,23 @@
             </div>
           }
         </section>
+
+        @if (d.ticket.status !== 'CLOSED') {
+          <section class="card">
+            <h2>Priority</h2>
+            <label class="sr-only" for="ticket-priority">Ticket priority</label>
+            <select
+              id="ticket-priority"
+              [value]="d.ticket.priority"
+              [disabled]="busy()"
+              (change)="setPriority($any($event.target).value)"
+            >
+              @for (p of priorities; track p) {
+                <option [value]="p" [selected]="p === d.ticket.priority">{{ p.toLowerCase() }}</option>
+              }
+            </select>
+          </section>
+        }
       }
 
       <section class="card">

@@ -27,15 +27,19 @@ public class PriorityClassifier implements TicketProcessor {
 
     @Override
     public void process(Ticket ticket) {
-        String text = ticket.getTitle() + " " + ticket.getDescription();
-        Priority result = Priority.MEDIUM;
+        ticket.setPriority(classify(ticket.getTitle() + " " + ticket.getDescription()));
+    }
+
+    public Priority classify(String text) {
+        if (text == null || text.isBlank()) {
+            return Priority.MEDIUM;
+        }
         for (Rule rule : RULES) {
             if (rule.pattern().matcher(text).find()) {
-                result = rule.priority();
-                break;
+                return rule.priority();
             }
         }
-        ticket.setPriority(result);
+        return Priority.MEDIUM;
     }
 
     private static Pattern words(String alternatives) {

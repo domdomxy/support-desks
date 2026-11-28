@@ -31,6 +31,9 @@ export interface Ticket {
   deletedByOwner: boolean;
   createdAt: string;
   updatedAt: string;
+  lastActivityAt?: string;
+  escalatedAt?: string | null;
+  awaitingAdminReply?: boolean;
 }
 
 /** One page of the ticket list. `page` starts at 0. */

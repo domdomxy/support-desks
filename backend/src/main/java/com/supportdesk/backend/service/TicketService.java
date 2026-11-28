@@ -15,6 +15,7 @@ import com.supportdesk.backend.exception.ConflictException;
 import com.supportdesk.backend.exception.ForbiddenException;
 import com.supportdesk.backend.exception.NotFoundException;
 import com.supportdesk.backend.exception.UnauthorizedException;
+import com.supportdesk.backend.pipeline.PriorityClassifier;
 import com.supportdesk.backend.pipeline.StatusWorkflow;
 import com.supportdesk.backend.pipeline.TicketPipeline;
 import com.supportdesk.backend.repository.TicketMessageRepository;
@@ -25,6 +26,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -46,11 +49,14 @@ public class TicketService {
             + "will reply here as soon as possible. You can add more details at any time.";
     static final String CLOSED_TEXT = "Support has closed this ticket. If the problem comes back or you have a new question, "
             + "please create a new ticket.";
+    static final String AUTO_RESOLVED_TEXT = "No new activity after support's last update, so this ticket was marked as resolved. "
+            + "Reply here at any time to reopen it.";
 
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
     private final UserRepository users;
     private final TicketPipeline pipeline;
+    private final PriorityClassifier priorityClassifier;
     private final StatusWorkflow workflow;
     private final AuditService audit;
     private final NotificationService notifications;
@@ -58,13 +64,14 @@ public class TicketService {
     private final CategoryService categories;
 
     public TicketService(TicketRepository tickets, TicketMessageRepository messages, UserRepository users,
-                         TicketPipeline pipeline, StatusWorkflow workflow, AuditService audit,
-                         NotificationService notifications, PresenceTracker presence,
+                         TicketPipeline pipeline, PriorityClassifier priorityClassifier, StatusWorkflow workflow,
+                         AuditService audit, NotificationService notifications, PresenceTracker presence,
                          CategoryService categories) {
         this.tickets = tickets;
         this.messages = messages;
         this.users = users;
         this.pipeline = pipeline;
+        this.priorityClassifier = priorityClassifier;
         this.workflow = workflow;
         this.audit = audit;
         this.notifications = notifications;
@@ -111,13 +118,23 @@ public class TicketService {
     @Transactional(readOnly = true)
     public TicketPage list(AuthUser caller, Status status, Priority priority, Long categoryId, boolean archived,
                            String search, int page, int size) {
+        return list(caller, status, priority, categoryId, archived, search, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public TicketPage list(AuthUser caller, Status status, Priority priority, Long categoryId, boolean archived,
+                           String search, String sort, int page, int size) {
         List<Ticket> visible = caller.isAdmin()
                 ? tickets.findAll(NEWEST_FIRST).stream()
-                        .filter(t -> t.isArchivedByAdmin() == archived)
+                        .filter(t -> archived
+                                ? (t.isArchivedByAdmin() || t.getStatus() == Status.CLOSED)
+                                : (!t.isArchivedByAdmin() && t.getStatus() != Status.CLOSED))
                         .toList()
                 : tickets.findByOwnerId(caller.id(), NEWEST_FIRST).stream()
                         .filter(t -> !t.isDeletedByOwner())
-                        .filter(t -> t.isArchivedByOwner() == archived)
+                        .filter(t -> archived
+                                ? (t.isArchivedByOwner() || t.getStatus() == Status.CLOSED)
+                                : (!t.isArchivedByOwner() && t.getStatus() != Status.CLOSED))
                         .toList();
 
         String needle = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
@@ -127,6 +144,7 @@ public class TicketService {
                 .filter(t -> categoryId == null
                         || (t.getCategory() != null && t.getCategory().getId().equals(categoryId)))
                 .filter(t -> needle.isEmpty() || matches(t, needle))
+                .sorted(comparatorFor(sort, archived))
                 .toList();
 
         int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
@@ -135,6 +153,26 @@ public class TicketService {
         int from = current * pageSize;
         int to = Math.min(from + pageSize, matching.size());
         return new TicketPage(List.copyOf(matching.subList(from, to)), current, pageSize, matching.size(), totalPages);
+    }
+
+    private static Comparator<Ticket> comparatorFor(String sort, boolean archived) {
+        Comparator<Ticket> newest = Comparator.comparing(Ticket::getCreatedAt)
+                .thenComparing(Ticket::getId)
+                .reversed();
+        if ("oldest".equalsIgnoreCase(sort)) {
+            return Comparator.comparing(Ticket::getCreatedAt).thenComparing(Ticket::getId);
+        }
+        if ("newest".equalsIgnoreCase(sort)) {
+            return newest;
+        }
+        if ("updated".equalsIgnoreCase(sort) || (archived && (sort == null || sort.isBlank()))) {
+            return Comparator.comparing(Ticket::getLastActivityAt)
+                    .thenComparing(Ticket::getId)
+                    .reversed();
+        }
+        return Comparator.comparingInt((Ticket t) -> t.getPriority().ordinal()).reversed()
+                .thenComparing(Comparator.comparing(Ticket::isAwaitingAdminReply).reversed())
+                .thenComparing(newest);
     }
 
     private static boolean matches(Ticket ticket, String needle) {
@@ -171,6 +209,15 @@ public class TicketService {
         workflow.validate(previous, next);
 
         ticket.setStatus(next);
+        ticket.touch(Instant.now());
+        if (next != Status.NEW) {
+            ticket.setEscalatedAt(null);
+        }
+        ticket.setAwaitingAdminReply(next == Status.NEW);
+        if (next == Status.CLOSED) {
+            ticket.setArchivedByAdmin(true);
+            ticket.setArchivedByOwner(true);
+        }
         Ticket saved = tickets.save(ticket);
         audit.record(id, "STATUS_CHANGED", previous + " -> " + next + " by admin");
         if (next == Status.CLOSED) {
@@ -183,6 +230,26 @@ public class TicketService {
         return saved;
     }
 
+    @Transactional
+    public Ticket changePriority(AuthUser caller, Long id, Priority next) {
+        if (!caller.isAdmin()) {
+            throw new ForbiddenException("Only admins can change a ticket's priority");
+        }
+        Ticket ticket = findVisible(caller, id);
+        if (ticket.getStatus() == Status.CLOSED) {
+            throw new ConflictException("Closed tickets cannot change priority");
+        }
+        Priority previous = ticket.getPriority();
+        if (previous == next) {
+            return ticket;
+        }
+        ticket.setPriority(next);
+        ticket.touch(Instant.now());
+        Ticket saved = tickets.save(ticket);
+        audit.record(id, "PRIORITY_CHANGED", previous + " -> " + next + " by admin");
+        return saved;
+    }
+
     /**
      * Moves a ticket to the caller's own archive (or back). A user archives their own ticket and an admin
      * archives any ticket; the two archives are independent and nothing else about the ticket changes.
@@ -190,6 +257,9 @@ public class TicketService {
     @Transactional
     public Ticket archive(AuthUser caller, Long id, boolean archived) {
         Ticket ticket = findVisible(caller, id);
+        if (!archived && ticket.getStatus() == Status.CLOSED) {
+            throw new ConflictException("Closed tickets stay in the archive");
+        }
         boolean admin = caller.isAdmin();
         boolean current = admin ? ticket.isArchivedByAdmin() : ticket.isArchivedByOwner();
         if (current == archived) {
@@ -245,6 +315,38 @@ public class TicketService {
         User author = findAccount(caller);
         TicketMessage saved = messages.save(new TicketMessage(ticketId, author, request.body().trim()));
         presence.viewing(caller.id(), ticketId); // writing in a conversation means being in it
+
+        ticket.touch(Instant.now());
+        if (caller.isAdmin()) {
+            ticket.setAwaitingAdminReply(false);
+            if (ticket.getStatus() == Status.NEW) {
+                ticket.setStatus(Status.IN_PROGRESS);
+                ticket.setEscalatedAt(null);
+                audit.record(ticketId, "STATUS_CHANGED", "NEW -> IN_PROGRESS automatically when support replied");
+                if (!ticket.isDeletedByOwner()) {
+                    notifications.notifyUserUnlessViewing(ticket.getOwnerId(), ticket, NotificationType.STATUS_CHANGED,
+                            "Ticket " + quoted(ticket) + " moved to in progress");
+                }
+            }
+        } else {
+            ticket.setAwaitingAdminReply(true);
+            if (ticket.getStatus() == Status.RESOLVED) {
+                ticket.setStatus(Status.IN_PROGRESS);
+                audit.record(ticketId, "STATUS_CHANGED", "RESOLVED -> IN_PROGRESS automatically when the requester replied");
+                notifications.notifyAdminsUnlessViewing(ticket, NotificationType.STATUS_CHANGED,
+                        "Ticket " + quoted(ticket) + " reopened by " + author.getName());
+            }
+            Priority detected = priorityClassifier.classify(request.body());
+            if (detected.ordinal() > ticket.getPriority().ordinal()) {
+                Priority previousPriority = ticket.getPriority();
+                ticket.setPriority(detected);
+                audit.record(ticketId, "PRIORITY_ESCALATED",
+                        previousPriority + " -> " + detected + " automatically from requester follow-up");
+                notifications.notifyAdmins(ticket, NotificationType.STATUS_CHANGED,
+                        "Ticket " + quoted(ticket) + " escalated to " + detected.name().toLowerCase() + " priority");
+            }
+        }
+        tickets.save(ticket);
 
         // the person on the other side hears about it, unless they have the conversation open right now
         if (caller.isAdmin()) {

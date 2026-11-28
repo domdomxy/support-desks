@@ -71,11 +71,26 @@ public class Ticket {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    /** Last message or status/priority change; nullable so existing H2 rows migrate cleanly. */
+    private Instant lastActivityAt;
+
+    /** Set once an unreviewed NEW ticket is escalated so admins are not alerted repeatedly. */
+    private Instant escalatedAt;
+
+    /** True when the ticket is waiting for an admin reply (new ticket or requester replied last). */
+    private Boolean awaitingAdminReply;
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
         this.createdAt = now;
         this.updatedAt = now;
+        if (this.lastActivityAt == null) {
+            this.lastActivityAt = now;
+        }
+        if (this.awaitingAdminReply == null) {
+            this.awaitingAdminReply = this.status == null || this.status == Status.NEW;
+        }
     }
 
     @PreUpdate
@@ -120,4 +135,23 @@ public class Ticket {
 
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+    public Instant getLastActivityAt() {
+        return lastActivityAt != null ? lastActivityAt : (updatedAt != null ? updatedAt : createdAt);
+    }
+
+    public void setLastActivityAt(Instant lastActivityAt) { this.lastActivityAt = lastActivityAt; }
+
+    public Instant getEscalatedAt() { return escalatedAt; }
+    public void setEscalatedAt(Instant escalatedAt) { this.escalatedAt = escalatedAt; }
+
+    public boolean isAwaitingAdminReply() {
+        return awaitingAdminReply != null ? awaitingAdminReply : (status == Status.NEW);
+    }
+
+    public void setAwaitingAdminReply(Boolean awaitingAdminReply) { this.awaitingAdminReply = awaitingAdminReply; }
+
+    public void touch(Instant at) {
+        this.lastActivityAt = at;
+    }
 }

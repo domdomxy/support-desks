@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { API_URL } from '../../core/config';
 import { ConversationService } from '../../core/conversation.service';
@@ -34,7 +34,7 @@ describe('ChatDock', () => {
     localStorage.setItem('supportdesk.session', JSON.stringify(session));
     await TestBed.configureTestingModule({
       imports: [ChatDock],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([{ path: 'tickets/:id', children: [] }]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
   });
 
@@ -202,5 +202,33 @@ describe('ChatDock', () => {
 
     expect(dock.docks()[0].minimized).toBe(true);
     http.match(() => true);
+  });
+
+  it('closes all open docks when clicking View ticket details', async () => {
+    localStorage.setItem(
+      'supportdesk.session',
+      JSON.stringify({ token: 'x', user: { id: 1, name: 'Admin', email: 'admin@supportdesk.local', role: 'ADMIN' } }),
+    );
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ChatDock],
+      providers: [provideRouter([{ path: 'tickets/:id', children: [] }]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+
+    const dock = TestBed.inject(ChatDockService);
+    dock.open(ticket);
+    dock.open({ ...ticket, id: 8, title: 'Another ticket' });
+    expect(dock.docks().length).toBe(2);
+
+    const fixture = TestBed.createComponent(ChatDock);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('a.chat-more') as HTMLAnchorElement).click();
+    await fixture.whenStable();
+
+    expect(dock.docks()).toEqual([]);
+    expect(TestBed.inject(Router).url).toBe('/tickets/7');
+    TestBed.inject(HttpTestingController).match(() => true);
   });
 });

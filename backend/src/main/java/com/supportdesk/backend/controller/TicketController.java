@@ -9,6 +9,7 @@ import com.supportdesk.backend.dto.CreateMessageRequest;
 import com.supportdesk.backend.dto.CreateTicketRequest;
 import com.supportdesk.backend.dto.TicketDetails;
 import com.supportdesk.backend.dto.TicketPage;
+import com.supportdesk.backend.dto.UpdatePriorityRequest;
 import com.supportdesk.backend.dto.UpdateStatusRequest;
 import com.supportdesk.backend.security.AuthUser;
 import com.supportdesk.backend.service.TicketService;
@@ -52,9 +53,10 @@ public class TicketController {
                            @RequestParam(required = false) Long categoryId,
                            @RequestParam(defaultValue = "false") boolean archived,
                            @RequestParam(name = "q", required = false) String search,
+                           @RequestParam(required = false) String sort,
                            @RequestParam(defaultValue = "0") int page,
                            @RequestParam(defaultValue = "10") int size) {
-        return service.list(caller, status, priority, categoryId, archived, search, page, size);
+        return service.list(caller, status, priority, categoryId, archived, search, sort, page, size);
     }
 
     @GetMapping("/{id}")
@@ -68,6 +70,13 @@ public class TicketController {
                                @PathVariable Long id,
                                @Valid @RequestBody UpdateStatusRequest request) {
         return service.changeStatus(caller, id, request.status());
+    }
+
+    @PatchMapping("/{id}/priority")
+    public Ticket updatePriority(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                                 @PathVariable Long id,
+                                 @Valid @RequestBody UpdatePriorityRequest request) {
+        return service.changePriority(caller, id, request.priority());
     }
 
     @PatchMapping("/{id}/archive")

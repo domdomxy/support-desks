@@ -1,5 +1,6 @@
 package com.supportdesk.backend.repository;
 
+import com.supportdesk.backend.domain.Status;
 import com.supportdesk.backend.domain.Ticket;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -7,11 +8,14 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     List<Ticket> findByOwnerId(Long ownerId, Sort sort);
+
+    List<Ticket> findByStatusIn(Collection<Status> statuses);
 
     /** Used when an account is deleted: the ids of every ticket the user owns, including ones they deleted from their list. */
     @Query("select t.id from Ticket t where t.ownerId = :ownerId")

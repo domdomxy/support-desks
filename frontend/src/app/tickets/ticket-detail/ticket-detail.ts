@@ -6,7 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { ConversationService } from '../../core/conversation.service';
 import { highlight } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
-import { STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
+import { PRIORITIES, Priority, STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 import { TicketMessages } from '../ticket-messages/ticket-messages';
 
@@ -25,6 +25,7 @@ export class TicketDetail implements OnInit {
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly label = statusLabel;
   protected readonly track = STATUSES;
+  protected readonly priorities = PRIORITIES;
   protected readonly categoryLabel = categoryLabel;
   protected readonly highlight = highlight;
   /** What the person is looking for in this ticket: its description and its conversation. */
@@ -66,6 +67,20 @@ export class TicketDetail implements OnInit {
         this.busy.set(false);
         this.load();
         this.conversations.refresh(this.id); // closing adds an automated message: show it now, not at the next poll
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(err));
+      },
+    });
+  }
+
+  protected setPriority(priority: string): void {
+    this.busy.set(true);
+    this.api.updatePriority(this.id, priority as Priority).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.load();
       },
       error: (err) => {
         this.busy.set(false);

@@ -20,6 +20,7 @@ export interface TicketQuery {
   /** The caller's own archive instead of the active list. */
   archived?: boolean;
   search?: string;
+  sort?: 'priority' | 'newest' | 'oldest' | 'updated' | '';
   /** Starts at 0. */
   page?: number;
   size?: number;
@@ -36,6 +37,7 @@ export class TicketService {
     if (query.categoryId !== undefined && query.categoryId !== '') params = params.set('categoryId', query.categoryId);
     if (query.archived) params = params.set('archived', true);
     if (query.search?.trim()) params = params.set('q', query.search.trim());
+    if (query.sort) params = params.set('sort', query.sort);
     if (query.page) params = params.set('page', query.page);
     if (query.size) params = params.set('size', query.size);
     return this.http.get<TicketPage>(`${API_URL}/tickets`, { params });
@@ -61,6 +63,10 @@ export class TicketService {
 
   updateStatus(id: number, status: Status): Observable<Ticket> {
     return this.http.patch<Ticket>(`${API_URL}/tickets/${id}/status`, { status });
+  }
+
+  updatePriority(id: number, priority: Priority): Observable<Ticket> {
+    return this.http.patch<Ticket>(`${API_URL}/tickets/${id}/priority`, { priority });
   }
 
   messages(ticketId: number): Observable<TicketMessage[]> {

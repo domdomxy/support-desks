@@ -364,4 +364,36 @@ describe('TicketList', () => {
     fixture.detectChanges();
     expect(root.textContent).toContain('Ticket 9');
   });
+
+  it('sends the sort option, hides closed status from active filter, and marks overdue/needs-reply tickets', async () => {
+    const { fixture, http, root } = await setup(
+      'ADMIN',
+      pageOf([
+        ticket(1, { escalatedAt: '2026-11-28T09:00:00Z', awaitingAdminReply: true }),
+        ticket(2, { status: 'IN_PROGRESS', awaitingAdminReply: false }),
+      ]),
+    );
+
+    expect(root.textContent).toContain('Overdue');
+    expect(root.textContent).toContain('Needs reply');
+    const statusOptions = Array.from((root.querySelectorAll('select')[0] as HTMLSelectElement).options).map((o) => o.value);
+    expect(statusOptions).not.toContain('CLOSED');
+
+    const sortSelect = root.querySelectorAll('select')[3] as HTMLSelectElement;
+    sortSelect.value = 'oldest';
+    sortSelect.dispatchEvent(new Event('change'));
+    tickets(http, { sort: 'oldest' }).flush(pageOf([ticket(1)]));
+
+    buttonWithText(root, 'Archived').click();
+    tickets(http, { archived: 'true', sort: 'oldest' }).flush(
+      pageOf([ticket(3, { status: 'CLOSED', archivedByAdmin: true })]),
+    );
+    fixture.detectChanges();
+    const archivedStatusOptions = Array.from((root.querySelectorAll('select')[0] as HTMLSelectElement).options).map((o) => o.value);
+    expect(archivedStatusOptions).toContain('CLOSED');
+
+    click(root, 'button.expand');
+    fixture.detectChanges();
+    expect(buttonWithText(root, 'Unarchive')).toBeUndefined();
+  });
 });

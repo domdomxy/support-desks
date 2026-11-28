@@ -1,10 +1,11 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { ThemeMode, ThemeService } from '../../core/theme.service';
 
 /**
  * The person's menu in the top bar: their name and role open a dropdown with the account page
- * (normal users only) and "Sign out". Closes on a click elsewhere, on Escape and after choosing an item.
+ * (normal users only), the appearance choice (System, Light or Dark) and "Sign out". Closes on a click elsewhere, on Escape and after choosing an item.
  */
 @Component({
   selector: 'app-account-menu',
@@ -17,6 +18,12 @@ import { AuthService } from '../../core/auth.service';
 })
 export class AccountMenu {
   protected readonly auth = inject(AuthService);
+  protected readonly theme = inject(ThemeService);
+  protected readonly themeModes: { value: ThemeMode; label: string }[] = [
+    { value: 'system', label: 'System' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ];
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
 

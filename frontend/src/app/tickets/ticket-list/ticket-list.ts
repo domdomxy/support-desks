@@ -185,6 +185,10 @@ export class TicketList implements OnInit {
   protected showArchived(archived: boolean): void {
     if (this.archivedView() === archived) return;
     this.archivedView.set(archived);
+    if (archived && this.sort() === 'updated') {
+      // Archived view already defaults to "Recently updated"
+      this.sort.set('');
+    }
     if (!archived && this.status() === 'CLOSED') {
       this.status.set('');
     }

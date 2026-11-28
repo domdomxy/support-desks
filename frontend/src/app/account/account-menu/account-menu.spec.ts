@@ -80,4 +80,31 @@ describe('AccountMenu', () => {
     fixture.detectChanges();
     expect(root.querySelector('.account-panel')).toBeNull();
   });
+
+  it('lets the person pick System, Light or Dark and remembers the choice', async () => {
+    const { fixture, root } = await setup();
+    const html = document.documentElement;
+    trigger(root).click();
+    fixture.detectChanges();
+
+    const choice = (label: string) =>
+      Array.from(root.querySelectorAll('.theme-switch button')).find(
+        (b) => b.textContent?.trim() === label,
+      ) as HTMLButtonElement;
+
+    expect(choice('System').getAttribute('aria-pressed')).toBe('true');
+
+    choice('Dark').click();
+    fixture.detectChanges();
+    expect(html.getAttribute('data-theme')).toBe('dark');
+    expect(localStorage.getItem('supportdesk.theme')).toBe('dark');
+    expect(choice('Dark').getAttribute('aria-pressed')).toBe('true');
+
+    choice('Light').click();
+    expect(html.getAttribute('data-theme')).toBe('light');
+
+    choice('System').click();
+    expect(html.hasAttribute('data-theme')).toBe(false);
+    expect(localStorage.getItem('supportdesk.theme')).toBeNull();
+  });
 });

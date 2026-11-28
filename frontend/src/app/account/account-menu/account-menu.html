@@ -23,6 +23,16 @@
           <strong>{{ user.name }}</strong>
           <span class="muted">{{ user.email }}</span>
         </div>
+        <div class="account-appearance" role="group" aria-labelledby="appearance-label">
+          <span id="appearance-label" class="account-appearance-label">Appearance</span>
+          <div class="theme-switch">
+            @for (m of themeModes; track m.value) {
+              <button type="button" [attr.aria-pressed]="theme.mode() === m.value" (click)="theme.set(m.value)">
+                {{ m.label }}
+              </button>
+            }
+          </div>
+        </div>
         <ul class="account-panel-list">
           @if (user.role === 'USER') {
             <li><a routerLink="/account" (click)="close()">Account</a></li>

@@ -49,8 +49,41 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 
+/* Dark palette: used when the person picks "Dark", or when they follow the system ("System", the default,
+   leaves data-theme unset) and the system is dark. "Light" forces the palette above. */
+:root[data-theme='light'] { color-scheme: light; }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #070b16;
+  --grid: #0f172a;
+  --card: #0e1526;
+  --card-soft: #131c33;
+  --line: #1f2c4a;
+  --line-strong: #43557f;
+
+  --ink: #e8eefa;
+  --muted: #9faecb;
+
+  --console: #04070f;
+
+  --accent: #7f8dff;
+  --accent-strong: #aab4ff;
+  --accent-ink: #050814;
+  --signal: #2ee6ff;
+
+  --low: #9faecb;
+  --medium: #8da8ff;
+  --high: #fdba74;
+  --critical: #ff8fa3;
+  --ok: #4ade9a;
+
+  --shadow-sm: 0 1px 0 rgb(0 0 0 / 40%);
+  --shadow-md: 0 14px 34px rgb(0 0 0 / 55%);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --paper: #070b16;
     --grid: #0f172a;
     --card: #0e1526;
@@ -870,6 +903,40 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 .compact .pending-attachments { margin: 0; padding: 0.45rem 0.6rem 0; border-top: 1px solid var(--line); }
 .message-attachments { margin-top: 0.45rem; }
 
+/* the selected files in the create-ticket form: a list with thumbnails rather than small chips */
+.pending-attachments.as-list { display: block; margin-top: 0.4rem; }
+.attachment-count { margin: 0 0 0.35rem; font-size: 0.8rem; }
+.attachment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.attachment-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card-soft);
+}
+.attachment-thumb {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--card);
+}
+.attachment-thumb.file {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+.attachment-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 0.8rem; }
+.attachment-meta .attachment-name { max-width: 100%; }
+.attachment-row .remove-attachment { font-size: 1.25rem; padding: 0.15rem 0.5rem; }
+
 .attachment-chip {
   display: inline-flex;
   align-items: center;
@@ -1312,6 +1379,24 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   text-decoration: none;
   cursor: pointer;
 }
+.account-appearance { padding: 0.65rem 1rem 0.75rem; border-bottom: 1px solid var(--line); }
+.account-appearance-label { display: block; margin-bottom: 0.4rem; color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+.theme-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--card-soft); }
+.theme-switch button {
+  padding: 0.35rem 0.4rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.theme-switch button:hover { background: var(--accent-soft); color: var(--accent-strong); }
+.theme-switch button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.theme-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 .account-panel-list a:hover, .account-panel-list button:hover { background: var(--accent-soft); color: var(--accent-strong); }
 .account-panel-list a:focus-visible, .account-panel-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 

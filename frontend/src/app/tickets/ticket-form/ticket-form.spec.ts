@@ -122,4 +122,28 @@ describe('TicketForm', () => {
     req.flush({ id: 12, title: 'Printer is broken' });
     expect(created).toEqual([{ id: 12, title: 'Printer is broken' }]);
   });
+
+  it('lists each selected file with its size and lets the person remove it', () => {
+    const fixture = create();
+    const root = fixture.nativeElement as HTMLElement;
+    const fileInput = root.querySelector('input[type="file"]') as HTMLInputElement;
+    const files = [
+      new File(['abcd'], 'notes.pdf', { type: 'application/pdf' }),
+      new File(['xyz'], 'log.txt', { type: 'text/plain' }),
+    ];
+    Object.defineProperty(fileInput, 'files', { value: files, configurable: true });
+    fileInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const rows = root.querySelectorAll('.attachment-row');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('notes.pdf');
+    expect(rows[0].textContent).toContain('PDF');
+    expect(root.querySelector('.attachment-count')?.textContent).toContain('2 of 5');
+
+    (rows[0].querySelector('.remove-attachment') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.attachment-row').length).toBe(1);
+    expect(root.querySelector('.attachment-row')?.textContent).toContain('log.txt');
+  });
 });

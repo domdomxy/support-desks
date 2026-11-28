@@ -75,7 +75,9 @@
       Sort
       <select [value]="sort()" (change)="setSort($any($event.target).value)">
         <option value="">{{ archivedView() ? 'Recently updated' : 'Priority first' }}</option>
-        <option value="updated">Recently updated</option>
+        @if (!archivedView()) {
+          <option value="updated">Recently updated</option>
+        }
         <option value="newest">Newest first</option>
         <option value="oldest">Oldest first</option>
       </select>

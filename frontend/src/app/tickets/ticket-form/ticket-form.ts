@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CategoryService } from '../../core/category.service';
 import { errorMessage } from '../../core/http-error';
@@ -12,9 +12,13 @@ import { TicketService } from '../../core/ticket.service';
 })
 /** The form to create a ticket. It lives in a side panel on the ticket list and tells its parent how it ended. */
 export class TicketForm implements OnInit {
+  private static readonly MAX_FILES = 5;
+  private static readonly MAX_FILE_BYTES = 5 * 1024 * 1024;
+
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(TicketService);
   private readonly categoryApi = inject(CategoryService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The ticket that was just created. */
   readonly created = output<Ticket>();
@@ -31,9 +35,16 @@ export class TicketForm implements OnInit {
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly pendingFiles = signal<File[]>([]);
+  /** Object URLs for the thumbnails of selected images, keyed by file; revoked when a file is removed or the form closes. */
+  private readonly previewUrls = new Map<File, string>();
+  protected readonly pendingItems = computed(() =>
+    this.pendingFiles().map((file) => ({ file, previewUrl: this.previewUrls.get(file) ?? null })),
+  );
+  protected readonly maxFiles = TicketForm.MAX_FILES;
 
-  private static readonly MAX_FILES = 5;
-  private static readonly MAX_FILE_BYTES = 5 * 1024 * 1024;
+  constructor() {
+    this.destroyRef.onDestroy(() => this.previewUrls.forEach((url) => URL.revokeObjectURL(url)));
+  }
 
   ngOnInit(): void {
     this.categoryApi.list().subscribe({
@@ -64,11 +75,27 @@ export class TicketForm implements OnInit {
       return;
     }
     this.error.set(null);
+    for (const file of selected) {
+      if (file.type.startsWith('image/') && typeof URL.createObjectURL === 'function') {
+        this.previewUrls.set(file, URL.createObjectURL(file));
+      }
+    }
     this.pendingFiles.set([...current, ...selected]);
   }
 
   protected removePendingFile(index: number): void {
+    const file = this.pendingFiles()[index];
+    const url = file && this.previewUrls.get(file);
+    if (url) {
+      URL.revokeObjectURL(url);
+      this.previewUrls.delete(file);
+    }
     this.pendingFiles.update((files) => files.filter((_, i) => i !== index));
+  }
+
+  protected fileExtension(name: string): string {
+    const dot = name.lastIndexOf('.');
+    return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1, dot + 5).toUpperCase() : 'FILE';
   }
 
   protected formatSize(bytes: number): string {

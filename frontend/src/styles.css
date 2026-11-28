@@ -411,27 +411,28 @@ input:focus, textarea:focus, select:focus {
 /* ---------- Ticket list ---------- */
 
 .toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 0.9rem 1rem;
+  display: grid;
+  grid-template-columns: minmax(15rem, 2.2fr) repeat(4, minmax(8.5rem, 1fr)) auto;
+  gap: 0.55rem 0.7rem;
+  align-items: end;
+  padding: 0.6rem 0.8rem 0.75rem;
   margin-bottom: 1rem;
   background: var(--card);
   border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--ink);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
 }
-.toolbar-top {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-end;
-}
+.field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.2rem; }
 .btn-link.clear-filters {
   background: none;
   border: 0;
-  padding: 0.55rem 0.25rem;
+  padding: 0;
   color: var(--accent);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -441,13 +442,22 @@ input:focus, textarea:focus, select:focus {
   color: var(--accent-strong);
   text-decoration: underline;
 }
-.toolbar-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.85rem;
+.toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.toolbar label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); font-size: 0.82rem; font-weight: 600; min-width: 0; }
-.toolbar select { width: 100%; min-width: 0; color: var(--ink); font-weight: 400; font-size: 0.95rem; }
+.field-head label { display: block; }
+.toolbar select, .toolbar input { padding: 0.45rem 0.7rem; }
+.toolbar select { width: 100%; min-width: 0; color: var(--ink); font-weight: 400; font-size: 0.95rem; letter-spacing: 0; text-transform: none; }
+/* a drop-down that is not on its default lights up, so the filters in force can be read at a glance */
+.toolbar select.is-set { border-color: var(--accent); background-color: var(--accent-soft); font-weight: 600; }
 
 .table-wrap {
   overflow-x: auto;
@@ -558,6 +568,19 @@ td.title-cell .show-sm { margin-top: 0.25rem; }
 td.title-cell .chip { margin-left: 0.4rem; }
 td.title-cell .chip.show-sm { margin-left: 0; }
 td.chat-cell { text-align: right; width: 1%; }
+/* the dot sits on the corner of the Chat button when the ticket has a message nobody has read yet */
+.chat-btn { position: relative; display: inline-block; }
+.unread-dot {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--critical);
+  box-shadow: 0 0 0 2px var(--card);
+  pointer-events: none;
+}
 
 /* ---------- Side panel ---------- */
 
@@ -615,8 +638,11 @@ mark {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
-.toolbar .search-field { flex: 1 1 auto; min-width: 0; }
-.toolbar .search-field input { width: 100%; color: var(--ink); font-weight: 400; font-size: 0.95rem; }
+.toolbar .search-field { min-width: 0; }
+.toolbar .search-field input { width: 100%; padding-left: 2.2rem; color: var(--ink); font-weight: 400; font-size: 0.95rem; letter-spacing: 0; text-transform: none; }
+.search-box { position: relative; display: block; }
+.search-box svg { position: absolute; left: 0.7rem; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; transition: color 0.15s; }
+.search-box:focus-within svg { color: var(--accent); }
 
 .ticket-search input, .list-search input { width: 100%; }
 .list-search { margin-bottom: 1rem; }
@@ -670,9 +696,9 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 .icon-btn.expand span { display: inline-block; transition: transform 0.15s; }
 .icon-btn.expand.open span { transform: rotate(90deg); }
 
-.segmented { display: inline-flex; margin-left: auto; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.segmented { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
 .segmented button {
-  padding: 0.55rem 1.1rem;
+  padding: 0.45rem 0.9rem;
   border: 0;
   background: var(--card);
   color: var(--muted);
@@ -680,6 +706,10 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   font-weight: 600;
   cursor: pointer;
 }
+.segmented button { display: inline-flex; align-items: center; gap: 0.5rem; }
+/* round and cyan for what is live, square and dim for the archive */
+.seg-dot { width: 0.5rem; height: 0.5rem; background: currentColor; opacity: 0.55; }
+.seg-dot.live { border-radius: 50%; background: var(--signal); opacity: 1; }
 .segmented button:hover { color: var(--ink); background: var(--card-soft); }
 .segmented button + button { border-left: 1px solid var(--line-strong); }
 .segmented button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
@@ -1402,8 +1432,16 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 
 /* ---------- Responsive ---------- */
 
+@media (max-width: 1100px) {
+  .toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .toolbar .search-field { grid-column: 1 / 4; }
+  .toolbar .segmented { grid-column: 4; display: grid; grid-template-columns: 1fr 1fr; }
+  .toolbar .segmented button { justify-content: center; padding-inline: 0.5rem; }
+}
+
 @media (max-width: 860px) {
-  .toolbar-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toolbar .search-field, .toolbar .segmented { grid-column: 1 / -1; }
   .container:has(app-ticket-detail) {
     height: auto;
     overflow: visible;
@@ -1417,9 +1455,7 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 
 @media (max-width: 640px) {
   .hide-sm { display: none; }
-  .toolbar-top { flex-direction: column; align-items: stretch; gap: 0.75rem; }
-  .toolbar-top .segmented { margin-left: 0; display: grid; grid-template-columns: 1fr 1fr; }
-  .toolbar-filters { grid-template-columns: minmax(0, 1fr); gap: 0.65rem; }
+  .toolbar { grid-template-columns: minmax(0, 1fr); }
   .container, .container:has(app-ticket-list) { padding: 1.2rem 1rem 2.5rem; }
   .topbar { flex-wrap: wrap; gap: 0 1rem; padding: 0.35rem 1rem; }
   .topbar nav { align-self: auto; order: 3; width: 100%; }

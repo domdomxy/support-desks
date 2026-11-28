@@ -4,6 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { API_URL } from '../../core/config';
+import { AppNotification } from '../../core/notification.model';
+import { NotificationService } from '../../core/notification.service';
 import { Ticket, TicketPage } from '../../core/ticket.model';
 import { TicketList } from './ticket-list';
 
@@ -458,5 +460,38 @@ describe('TicketList', () => {
     expect(statusSelect.value).toBe('');
     expect(sortSelect.value).toBe('');
     expect(buttonWithText(root, 'Clear filters')).toBeUndefined();
+  });
+
+  it('puts a dot on the Chat button of a ticket with an unread message, until its chat is opened', async () => {
+    const { fixture, root } = await setup('ADMIN', pageOf([ticket(1), ticket(2)]));
+    const notifications = TestBed.inject(NotificationService);
+    const note = (id: number, ticketId: number, extra: Partial<AppNotification> = {}): AppNotification => ({
+      id,
+      ticketId,
+      type: 'NEW_MESSAGE',
+      message: 'New message',
+      seen: false,
+      createdAt: '2026-11-28T10:00:00Z',
+      ...extra,
+    });
+    expect(root.querySelectorAll('.unread-dot').length).toBe(0);
+
+    // ticket 1 has an unread message; ticket 2 only a message that was read and a status change
+    notifications.syncUnreadMessages([
+      note(1, 1),
+      note(2, 2, { seen: true }),
+      note(3, 2, { type: 'STATUS_CHANGED' }),
+    ]);
+    fixture.detectChanges();
+
+    const rows = root.querySelectorAll('tbody tr[data-priority]');
+    expect(rows[0].querySelector('.unread-dot')).not.toBeNull();
+    expect(rows[0].querySelector('.chat-btn button')?.getAttribute('aria-label')).toContain('new message');
+    expect(rows[1].querySelector('.unread-dot')).toBeNull();
+
+    (rows[0].querySelector('.chat-btn button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.unread-dot').length).toBe(0);
+    expect(TestBed.inject(ChatDockService).docks().length).toBe(1);
   });
 });

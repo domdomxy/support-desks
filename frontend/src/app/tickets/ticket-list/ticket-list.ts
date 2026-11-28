@@ -6,6 +6,7 @@ import { Observable, Subject, Subscription, debounceTime, distinctUntilChanged }
 import { AuthService } from '../../core/auth.service';
 import { CategoryService } from '../../core/category.service';
 import { ChatDockService } from '../../core/chat-dock.service';
+import { NotificationService } from '../../core/notification.service';
 import { highlight } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
 import { SidePanel } from '../../shared/side-panel/side-panel';
@@ -36,6 +37,9 @@ export class TicketList implements OnInit {
   private readonly typed = new Subject<string>();
 
   protected readonly dock = inject(ChatDockService);
+  private readonly notifications = inject(NotificationService);
+  /** Tickets with a message the person has not read, for the dot on their Chat button. */
+  protected readonly unreadTickets = this.notifications.ticketsWithUnreadMessages;
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly statuses = STATUSES;
@@ -180,6 +184,12 @@ export class TicketList implements OnInit {
     this.sort.set('');
     this.page.set(0);
     this.load();
+  }
+
+  /** Opens the ticket's chat window; reading it clears the dot right away instead of at the next poll. */
+  protected openChat(ticket: Ticket): void {
+    this.notifications.markTicketRead(ticket.id);
+    this.dock.open(ticket);
   }
 
   protected showArchived(archived: boolean): void {

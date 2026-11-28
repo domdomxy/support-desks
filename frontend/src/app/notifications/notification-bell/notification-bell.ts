@@ -36,6 +36,8 @@ export class NotificationBell implements OnInit {
   protected readonly announcement = signal('');
 
   ngOnInit(): void {
+    // Nobody inherits the dots of the person who signed out.
+    this.destroyRef.onDestroy(() => this.api.syncUnreadMessages([]));
     timer(0, POLL_MS)
       .pipe(
         switchMap(() => this.api.list().pipe(catchError(() => EMPTY))), // keep polling, the next try may work
@@ -62,12 +64,14 @@ export class NotificationBell implements OnInit {
     if (notification.seen) return;
     this.items.update((list) => list.map((n) => (n.id === notification.id ? { ...n, seen: true } : n)));
     this.unread.update((count) => Math.max(0, count - 1));
+    this.api.syncUnreadMessages(this.items());
     this.api.markSeen(notification.id).subscribe({ error: () => undefined }); // the next poll puts things right
   }
 
   protected markAll(): void {
     this.items.update((list) => list.map((n) => ({ ...n, seen: true })));
     this.unread.set(0);
+    this.api.syncUnreadMessages(this.items());
     this.api.markAllSeen().subscribe({ error: () => undefined });
   }
 
@@ -79,5 +83,6 @@ export class NotificationBell implements OnInit {
     this.known = new Set(result.items.map((n) => n.id));
     this.items.set(result.items);
     this.unread.set(result.unreadCount);
+    this.api.syncUnreadMessages(result.items);
   }
 }

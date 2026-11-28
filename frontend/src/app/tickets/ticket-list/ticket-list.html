@@ -21,67 +21,74 @@
 }
 
 <div class="toolbar">
-  <div class="toolbar-top">
-    <label class="search-field">
-      Search
+  <div class="search-field">
+    <div class="field-head">
+      <label for="ticket-search">Search</label>
+      @if (hasActiveFilters()) {
+        <button type="button" class="btn-link clear-filters" (click)="clearFilters()">Clear filters</button>
+      }
+    </div>
+    <span class="search-box">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4.2-4.2" />
+      </svg>
       <input
+        id="ticket-search"
         type="search"
         autocomplete="off"
         [value]="searchInput()"
         [placeholder]="isAdmin() ? 'Title, description, requester or category' : 'Title, description or category'"
         (input)="onSearch($any($event.target).value)"
       />
-    </label>
-
-    @if (hasActiveFilters()) {
-      <button type="button" class="btn-link clear-filters" (click)="clearFilters()">Clear filters</button>
-    }
-
-    <div class="segmented" role="group" aria-label="Which tickets to show">
-      <button type="button" [attr.aria-pressed]="!archivedView()" (click)="showArchived(false)">Active</button>
-      <button type="button" [attr.aria-pressed]="archivedView()" (click)="showArchived(true)">Archived</button>
-    </div>
+    </span>
   </div>
 
-  <div class="toolbar-filters">
-    <label>
-      Status
-      <select [value]="status()" (change)="setStatus($any($event.target).value)">
-        <option value="">All statuses</option>
-        @for (s of visibleStatuses(); track s) {
-          <option [value]="s">{{ label(s) }}</option>
-        }
-      </select>
-    </label>
-    <label>
-      Priority
-      <select [value]="priority()" (change)="setPriority($any($event.target).value)">
-        <option value="">All priorities</option>
-        @for (p of priorities; track p) {
-          <option [value]="p">{{ p.toLowerCase() }}</option>
-        }
-      </select>
-    </label>
-    <label>
-      Category
-      <select [value]="categoryId()" (change)="setCategory($any($event.target).value)">
-        <option value="">All categories</option>
-        @for (c of categories(); track c.id) {
-          <option [value]="c.id">{{ c.name }}</option>
-        }
-      </select>
-    </label>
-    <label>
-      Sort
-      <select [value]="sort()" (change)="setSort($any($event.target).value)">
-        <option value="">{{ archivedView() ? 'Recently updated' : 'Priority first' }}</option>
-        @if (!archivedView()) {
-          <option value="updated">Recently updated</option>
-        }
-        <option value="newest">Newest first</option>
-        <option value="oldest">Oldest first</option>
-      </select>
-    </label>
+  <label>
+    Status
+    <select [class.is-set]="status()" [value]="status()" (change)="setStatus($any($event.target).value)">
+      <option value="">All statuses</option>
+      @for (s of visibleStatuses(); track s) {
+        <option [value]="s">{{ label(s) }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    Priority
+    <select [class.is-set]="priority()" [value]="priority()" (change)="setPriority($any($event.target).value)">
+      <option value="">All priorities</option>
+      @for (p of priorities; track p) {
+        <option [value]="p">{{ p.toLowerCase() }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    Category
+    <select [class.is-set]="categoryId() !== ''" [value]="categoryId()" (change)="setCategory($any($event.target).value)">
+      <option value="">All categories</option>
+      @for (c of categories(); track c.id) {
+        <option [value]="c.id">{{ c.name }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    Sort
+    <select [class.is-set]="sort()" [value]="sort()" (change)="setSort($any($event.target).value)">
+      <option value="">{{ archivedView() ? 'Recently updated' : 'Priority first' }}</option>
+      @if (!archivedView()) {
+        <option value="updated">Recently updated</option>
+      }
+      <option value="newest">Newest first</option>
+      <option value="oldest">Oldest first</option>
+    </select>
+  </label>
+
+  <div class="segmented" role="group" aria-label="Which tickets to show">
+    <button type="button" [attr.aria-pressed]="!archivedView()" (click)="showArchived(false)">
+      <span class="seg-dot live" aria-hidden="true"></span>Active
+    </button>
+    <button type="button" [attr.aria-pressed]="archivedView()" (click)="showArchived(true)">
+      <span class="seg-dot" aria-hidden="true"></span>Archived
+    </button>
   </div>
 </div>
 
@@ -184,9 +191,19 @@
               <span class="muted">({{ t.createdAt | timeAgo }})</span>
             </td>
             <td class="chat-cell">
-              <button type="button" class="btn sm" [attr.aria-label]="'Open chat for ' + t.title" (click)="dock.open(t)">
-                Chat
-              </button>
+              <span class="chat-btn">
+                <button
+                  type="button"
+                  class="btn sm"
+                  [attr.aria-label]="'Open chat for ' + t.title + (unreadTickets().has(t.id) ? ', new message' : '')"
+                  (click)="openChat(t)"
+                >
+                  Chat
+                </button>
+                @if (unreadTickets().has(t.id)) {
+                  <span class="unread-dot" aria-hidden="true"></span>
+                }
+              </span>
             </td>
           </tr>
           @if (open) {

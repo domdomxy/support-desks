@@ -4,7 +4,17 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { errorMessage } from '../../core/http-error';
-import { PRIORITIES, Priority, STATUSES, Status, Ticket, statusLabel } from '../../core/ticket.model';
+import {
+  CATEGORIES,
+  Category,
+  PRIORITIES,
+  Priority,
+  STATUSES,
+  Status,
+  Ticket,
+  categoryLabel,
+  statusLabel,
+} from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 
 @Component({
@@ -20,7 +30,9 @@ export class TicketList implements OnInit {
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly statuses = STATUSES;
   protected readonly priorities = PRIORITIES;
+  protected readonly categories = CATEGORIES;
   protected readonly label = statusLabel;
+  protected readonly categoryLabel = categoryLabel;
 
   protected readonly tickets = signal<Ticket[]>([]);
   protected readonly loading = signal(true);
@@ -28,6 +40,7 @@ export class TicketList implements OnInit {
 
   private status: Status | '' = '';
   private priority: Priority | '' = '';
+  private category: Category | '' = '';
 
   ngOnInit(): void {
     this.load();
@@ -43,9 +56,14 @@ export class TicketList implements OnInit {
     this.load();
   }
 
+  protected setCategory(value: string): void {
+    this.category = value as Category | '';
+    this.load();
+  }
+
   protected load(): void {
     this.loading.set(true);
-    this.api.list(this.status, this.priority).subscribe({
+    this.api.list(this.status, this.priority, this.category).subscribe({
       next: (tickets) => {
         this.tickets.set(tickets);
         this.error.set(null);

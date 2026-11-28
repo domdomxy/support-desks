@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { errorMessage } from '../../core/http-error';
-import { Status, TicketDetails, statusLabel } from '../../core/ticket.model';
+import { Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 import { TicketMessages } from '../ticket-messages/ticket-messages';
 
@@ -21,6 +21,7 @@ export class TicketDetail implements OnInit {
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly label = statusLabel;
+  protected readonly categoryLabel = categoryLabel;
   protected readonly details = signal<TicketDetails | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);

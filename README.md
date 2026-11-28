@@ -54,6 +54,19 @@ every 5 seconds while it is open. Messages are plain text (up to 2000 characters
 no longer accepts new ones. Posting is limited to 30 messages per minute per user.
 Passwords are stored as salted PBKDF2 hashes. Tokens are JWTs signed with HMAC-SHA256 and expire after 60 minutes.
 
+### Notifications
+
+The bell in the top bar shows what happened on tickets since you last looked. The Angular app asks for news every 10 seconds.
+
+| Event | Who is notified |
+|---|---|
+| A user creates a ticket | Every admin |
+| A user writes a message | Every admin |
+| An admin writes a message | The ticket's owner |
+| An admin changes the status | The ticket's owner |
+
+Nobody is notified about their own actions, and everyone sees only their own notifications.
+
 ### Demo accounts
 
 | Role | Email | Password |
@@ -72,12 +85,15 @@ These are development values. Before any real use, set the environment variables
 | POST | `/api/auth/register` | Anyone | Create a user account, returns a token |
 | POST | `/api/auth/login` | Anyone | Sign in, returns a token |
 | GET | `/api/auth/me` | Signed in | The current account |
-| POST | `/api/tickets` | User | Create a ticket (priority and status are set by the API) |
-| GET | `/api/tickets?status=&priority=` | Signed in | List tickets, newest first (own tickets, or all for admin) |
+| POST | `/api/tickets` | User | Create a ticket with a title, description and category (priority and status are set by the API) |
+| GET | `/api/tickets?status=&priority=&category=` | Signed in | List tickets, newest first (own tickets, or all for admin) |
 | GET | `/api/tickets/{id}` | Signed in | Ticket, history and allowed next statuses |
 | PATCH | `/api/tickets/{id}/status` | Admin | Change status, body `{"status":"IN_PROGRESS"}` |
 | GET | `/api/tickets/{id}/messages` | Owner or admin | The conversation on a ticket, oldest first |
 | POST | `/api/tickets/{id}/messages` | Owner or admin | Add a message, body `{"body":"..."}` (409 if the ticket is closed) |
+| GET | `/api/notifications` | Signed in | The latest 50 notifications of the caller and how many are unseen |
+| PATCH | `/api/notifications/{id}/seen` | Signed in | Mark one of the caller's notifications as seen (404 for anyone else's) |
+| POST | `/api/notifications/seen-all` | Signed in | Mark all of the caller's notifications as seen |
 
 ## Run it
 

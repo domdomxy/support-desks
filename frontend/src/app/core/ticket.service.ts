@@ -2,16 +2,17 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from './config';
-import { CreateTicketRequest, Priority, Status, Ticket, TicketDetails, TicketMessage } from './ticket.model';
+import { Category, CreateTicketRequest, Priority, Status, Ticket, TicketDetails, TicketMessage } from './ticket.model';
 
 @Injectable({ providedIn: 'root' })
 export class TicketService {
   private readonly http = inject(HttpClient);
 
-  list(status: Status | '' = '', priority: Priority | '' = ''): Observable<Ticket[]> {
+  list(status: Status | '' = '', priority: Priority | '' = '', category: Category | '' = ''): Observable<Ticket[]> {
     let params = new HttpParams();
     if (status) params = params.set('status', status);
     if (priority) params = params.set('priority', priority);
+    if (category) params = params.set('category', category);
     return this.http.get<Ticket[]>(`${API_URL}/tickets`, { params });
   }
 

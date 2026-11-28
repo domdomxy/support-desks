@@ -1,5 +1,6 @@
 package com.supportdesk.backend.config;
 
+import com.supportdesk.backend.domain.Category;
 import com.supportdesk.backend.domain.Role;
 import com.supportdesk.backend.domain.User;
 import com.supportdesk.backend.dto.CreateTicketRequest;
@@ -38,16 +39,20 @@ public class DemoDataLoader implements CommandLineRunner {
 
         tickets.create(amira, new CreateTicketRequest(
                 "Website is down for all customers",
-                "Since 9am every page returns an error. This is urgent, we are losing orders."));
+                "Since 9am every page returns an error. This is urgent, we are losing orders.",
+                Category.TECHNICAL));
         tickets.create(amira, new CreateTicketRequest(
                 "Profile picture not saved",
-                "When I upload a new profile picture and refresh, the old one comes back."));
+                "When I upload a new profile picture and refresh, the old one comes back.",
+                Category.ACCOUNT));
         tickets.create(youssef, new CreateTicketRequest(
                 "How to export my invoices?",
-                "I have a question about exporting last year's invoices to PDF."));
+                "I have a question about exporting last year's invoices to PDF.",
+                Category.BILLING));
         tickets.create(youssef, new CreateTicketRequest(
                 "Possible data breach on my account",
-                "I received a login alert from a country I have never visited."));
+                "I received a login alert from a country I have never visited.",
+                Category.ACCOUNT));
     }
 
     private AuthUser demoUser(String name, String email) {

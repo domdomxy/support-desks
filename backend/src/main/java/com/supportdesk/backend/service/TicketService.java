@@ -1,5 +1,7 @@
 package com.supportdesk.backend.service;
 
+import com.supportdesk.backend.domain.Category;
+import com.supportdesk.backend.domain.NotificationType;
 import com.supportdesk.backend.domain.Priority;
 import com.supportdesk.backend.domain.Status;
 import com.supportdesk.backend.domain.Ticket;
@@ -41,15 +43,18 @@ public class TicketService {
     private final TicketPipeline pipeline;
     private final StatusWorkflow workflow;
     private final AuditService audit;
+    private final NotificationService notifications;
 
     public TicketService(TicketRepository tickets, TicketMessageRepository messages, UserRepository users,
-                         TicketPipeline pipeline, StatusWorkflow workflow, AuditService audit) {
+                         TicketPipeline pipeline, StatusWorkflow workflow, AuditService audit,
+                         NotificationService notifications) {
         this.tickets = tickets;
         this.messages = messages;
         this.users = users;
         this.pipeline = pipeline;
         this.workflow = workflow;
         this.audit = audit;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -65,6 +70,7 @@ public class TicketService {
         ticket.setRequesterEmail(owner.getEmail());
         ticket.setTitle(request.title());
         ticket.setDescription(request.description());
+        ticket.setCategory(request.category());
         ticket.setStatus(Status.NEW);
         ticket.setPriority(Priority.MEDIUM);
 
@@ -72,18 +78,22 @@ public class TicketService {
 
         Ticket saved = tickets.save(ticket);
         audit.record(saved.getId(), "CREATED",
-                "Ticket created, priority set to " + saved.getPriority() + " automatically");
+                "Ticket created in category " + saved.getCategory()
+                        + ", priority set to " + saved.getPriority() + " automatically");
+        notifications.notifyAdmins(saved, NotificationType.TICKET_CREATED,
+                "New ticket " + quoted(saved) + " from " + saved.getRequesterName());
         return saved;
     }
 
     @Transactional(readOnly = true)
-    public List<Ticket> list(AuthUser caller, Status status, Priority priority) {
+    public List<Ticket> list(AuthUser caller, Status status, Priority priority, Category category) {
         List<Ticket> visible = caller.isAdmin()
                 ? tickets.findAll(NEWEST_FIRST)
                 : tickets.findByOwnerId(caller.id(), NEWEST_FIRST);
         return visible.stream()
                 .filter(t -> status == null || t.getStatus() == status)
                 .filter(t -> priority == null || t.getPriority() == priority)
+                .filter(t -> category == null || t.getCategory() == category)
                 .toList();
     }
 
@@ -106,6 +116,8 @@ public class TicketService {
         ticket.setStatus(next);
         Ticket saved = tickets.save(ticket);
         audit.record(id, "STATUS_CHANGED", previous + " -> " + next + " by admin");
+        notifications.notifyUser(saved.getOwnerId(), saved, NotificationType.STATUS_CHANGED,
+                "Ticket " + quoted(saved) + " moved to " + next.name().replace('_', ' ').toLowerCase());
         return saved;
     }
 
@@ -122,7 +134,21 @@ public class TicketService {
             throw new ConflictException("This ticket is closed, so no new messages can be added");
         }
         User author = findAccount(caller);
-        return messages.save(new TicketMessage(ticketId, author, request.body().trim()));
+        TicketMessage saved = messages.save(new TicketMessage(ticketId, author, request.body().trim()));
+
+        // the person on the other side of the conversation hears about it
+        if (caller.isAdmin()) {
+            notifications.notifyUser(ticket.getOwnerId(), ticket, NotificationType.NEW_MESSAGE,
+                    "Support replied on " + quoted(ticket));
+        } else {
+            notifications.notifyAdmins(ticket, NotificationType.NEW_MESSAGE,
+                    author.getName() + " wrote on " + quoted(ticket));
+        }
+        return saved;
+    }
+
+    private static String quoted(Ticket ticket) {
+        return "\"" + ticket.getTitle() + "\"";
     }
 
     private User findAccount(AuthUser caller) {

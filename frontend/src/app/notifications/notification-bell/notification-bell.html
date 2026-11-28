@@ -1,0 +1,59 @@
+<div class="notif">
+  <button
+    type="button"
+    class="icon-btn bell"
+    [attr.aria-label]="'Notifications' + (unread() > 0 ? ', ' + unread() + ' unread' : '')"
+    aria-controls="notification-panel"
+    [attr.aria-expanded]="open()"
+    (click)="toggle()"
+  >
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6v-5a7 7 0 0 0-5-6.7V3a2 2 0 1 0-4 0v1.3A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"
+      />
+    </svg>
+    @if (unread() > 0) {
+      <span class="bell-badge" aria-hidden="true">{{ unread() > 99 ? '99+' : unread() }}</span>
+    }
+  </button>
+
+  <span class="sr-only" role="status">{{ announcement() }}</span>
+
+  @if (open()) {
+    <div id="notification-panel" class="notif-panel" role="region" aria-label="Notifications">
+      <div class="notif-head">
+        <h2>Notifications</h2>
+        @if (unread() > 0) {
+          <button type="button" class="link-btn" (click)="markAll()">Mark all as read</button>
+        }
+      </div>
+
+      @if (items().length === 0) {
+        <p class="muted notif-empty">You are all caught up.</p>
+      } @else {
+        <ul class="notif-list">
+          @for (n of items(); track n.id) {
+            <li>
+              <a
+                [routerLink]="['/tickets', n.ticketId]"
+                class="notif-item"
+                [class.unread]="!n.seen"
+                (click)="openNotification(n)"
+              >
+                <span class="notif-dot" aria-hidden="true"></span>
+                <span class="notif-text">
+                  <span>{{ n.message }}</span>
+                  <span class="muted">{{ n.createdAt | date: 'dd MMM, HH:mm' }}</span>
+                  @if (!n.seen) {
+                    <span class="sr-only">Unread</span>
+                  }
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</div>

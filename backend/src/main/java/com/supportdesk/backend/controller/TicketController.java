@@ -1,5 +1,6 @@
 package com.supportdesk.backend.controller;
 
+import com.supportdesk.backend.domain.Category;
 import com.supportdesk.backend.domain.Priority;
 import com.supportdesk.backend.domain.Status;
 import com.supportdesk.backend.domain.Ticket;
@@ -45,8 +46,9 @@ public class TicketController {
     @GetMapping
     public List<Ticket> list(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
                              @RequestParam(required = false) Status status,
-                             @RequestParam(required = false) Priority priority) {
-        return service.list(caller, status, priority);
+                             @RequestParam(required = false) Priority priority,
+                             @RequestParam(required = false) Category category) {
+        return service.list(caller, status, priority, category);
     }
 
     @GetMapping("/{id}")

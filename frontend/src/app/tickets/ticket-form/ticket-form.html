@@ -22,6 +22,19 @@
     </label>
 
     <label>
+      Category
+      <select formControlName="category">
+        <option value="" disabled>Choose a category</option>
+        @for (c of categories; track c) {
+          <option [value]="c">{{ categoryLabel(c) }}</option>
+        }
+      </select>
+      @if (showError('category')) {
+        <span class="field-error">Choose a category.</span>
+      }
+    </label>
+
+    <label>
       What happened?
       <textarea formControlName="description" rows="7"></textarea>
       @if (showError('description')) {

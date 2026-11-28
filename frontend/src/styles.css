@@ -580,3 +580,94 @@ td.chat-cell { text-align: right; width: 1%; }
 @media (max-width: 640px) {
   .chat-dock { right: 0.5rem; width: calc(100vw - 1rem); }
 }
+
+.chip {
+  display: inline-block;
+  padding: 0.12rem 0.65rem;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Notifications ---------- */
+
+.notif { position: relative; }
+.bell { color: var(--muted); }
+.bell:hover { color: var(--ink); }
+.bell svg { display: block; }
+.bell-badge {
+  position: absolute;
+  top: -0.15rem;
+  right: -0.25rem;
+  min-width: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--critical);
+  color: var(--card);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+}
+
+.notif-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.6rem);
+  z-index: 30;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: 26rem;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+}
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.notif-head h2 { margin: 0; }
+.link-btn {
+  padding: 0.1rem 0.2rem;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-btn:hover { text-decoration: underline; }
+.link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notif-empty { margin: 0; padding: 1.5rem 1rem; text-align: center; }
+
+.notif-list { list-style: none; margin: 0; padding: 0; }
+.notif-list li + li { border-top: 1px solid var(--line); }
+.notif-item {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.75rem 1rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.notif-item:hover { background: var(--card-soft); }
+.notif-item.unread { background: var(--accent-soft); font-weight: 600; }
+.notif-item.unread:hover { background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
+.notif-dot { flex: none; width: 0.55rem; height: 0.55rem; margin-top: 0.45rem; border-radius: 50%; background: transparent; }
+.notif-item.unread .notif-dot { background: var(--accent); }
+.notif-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.notif-text .muted { font-size: 0.8rem; font-weight: 400; }
+
+@media (max-width: 640px) {
+  .notif { position: static; }
+  .notif-panel { position: fixed; left: 0.5rem; right: 0.5rem; top: 4rem; width: auto; }
+}

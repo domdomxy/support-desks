@@ -17,6 +17,7 @@ const ticket: Ticket = {
   ownerId: 5,
   title: 'Printer is broken',
   description: 'It does not print',
+  category: 'TECHNICAL',
   requesterName: 'Amira',
   requesterEmail: 'amira@example.com',
   priority: 'MEDIUM',

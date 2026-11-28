@@ -10,6 +10,7 @@
     <div class="meta">
       <span [class]="'badge ' + d.ticket.priority">{{ d.ticket.priority.toLowerCase() }} priority</span>
       <span [class]="'status ' + d.ticket.status">{{ label(d.ticket.status) }}</span>
+      <span class="chip">{{ categoryLabel(d.ticket.category) }}</span>
     </div>
   </header>
 

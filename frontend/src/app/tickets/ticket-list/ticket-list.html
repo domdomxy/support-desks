@@ -29,6 +29,15 @@
       }
     </select>
   </label>
+  <label>
+    Category
+    <select (change)="setCategory($any($event.target).value)">
+      <option value="">All categories</option>
+      @for (c of categories; track c) {
+        <option [value]="c">{{ categoryLabel(c) }}</option>
+      }
+    </select>
+  </label>
 </div>
 
 @if (error()) {
@@ -58,6 +67,7 @@
         <tr>
           <th>Priority</th>
           <th>Title</th>
+          <th class="hide-sm">Category</th>
           @if (isAdmin()) {
             <th class="hide-sm">Requester</th>
           }
@@ -71,6 +81,7 @@
           <tr>
             <td><span [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
             <td class="title-cell"><a [routerLink]="['/tickets', t.id]">{{ t.title }}</a></td>
+            <td class="hide-sm"><span class="chip">{{ categoryLabel(t.category) }}</span></td>
             @if (isAdmin()) {
               <td class="hide-sm">{{ t.requesterName }}</td>
             }

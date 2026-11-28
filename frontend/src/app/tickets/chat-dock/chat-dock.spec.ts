@@ -17,11 +17,13 @@ const ticket: Ticket = {
   ownerId: 5,
   title: 'Printer is broken',
   description: 'It does not print',
-  category: 'TECHNICAL',
+  category: { id: 1, name: 'Technical' },
   requesterName: 'Amira',
   requesterEmail: 'amira@example.com',
   priority: 'MEDIUM',
   status: 'NEW',
+  archivedByOwner: false,
+  deletedByOwner: false,
   createdAt: '2026-11-28T10:00:00Z',
   updatedAt: '2026-11-28T10:00:00Z',
 };
@@ -42,6 +44,7 @@ describe('ChatDock', () => {
     dock.open(ticket);
 
     const fixture = TestBed.createComponent(ChatDock);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
 
@@ -50,7 +53,8 @@ describe('ChatDock', () => {
     expect(more.getAttribute('href')).toBe('/tickets/7');
     expect(root.querySelector('app-ticket-messages')).not.toBeNull();
 
-    dock.toggle();
+    dock.toggle(7);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
     fixture.detectChanges();
     expect(root.querySelector('a.chat-more')).toBeNull();
     expect(root.querySelector('app-ticket-messages')).toBeNull();
@@ -59,8 +63,10 @@ describe('ChatDock', () => {
   });
 
   it('asks the API for the current ticket so the status is not stale', () => {
-    TestBed.inject(ChatDockService).open(ticket);
+    const dock = TestBed.inject(ChatDockService);
+    dock.open(ticket);
     const fixture = TestBed.createComponent(ChatDock);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
     fixture.detectChanges();
 
     const http = TestBed.inject(HttpTestingController);
@@ -73,5 +79,16 @@ describe('ChatDock', () => {
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('closed');
     http.match(() => true);
+  });
+
+  it('shows the ticket category in the header', () => {
+    const dock = TestBed.inject(ChatDockService);
+    dock.open(ticket);
+    const fixture = TestBed.createComponent(ChatDock);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Technical');
+    TestBed.inject(HttpTestingController).match(() => true);
   });
 });

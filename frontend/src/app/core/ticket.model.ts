@@ -3,22 +3,30 @@ import { Role } from './auth.model';
 export type Status = 'NEW' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
-export type Category = 'TECHNICAL' | 'ACCOUNT' | 'BILLING' | 'FEATURE_REQUEST' | 'OTHER';
-
 export const STATUSES: Status[] = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 export const PRIORITIES: Priority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
-export const CATEGORIES: Category[] = ['TECHNICAL', 'ACCOUNT', 'BILLING', 'FEATURE_REQUEST', 'OTHER'];
+
+/** Created and renamed by admins. */
+export interface Category {
+  id: number;
+  name: string;
+}
 
 export interface Ticket {
   id: number;
   ownerId: number;
   title: string;
   description: string;
-  category: Category;
+  /** Null when an admin deleted the category the ticket was in. */
+  category: Category | null;
   requesterName: string;
   requesterEmail: string;
   priority: Priority;
   status: Status;
+  /** The owner moved it to their archive. */
+  archivedByOwner: boolean;
+  /** The owner deleted it from their side (only admins still see it). */
+  deletedByOwner: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -51,21 +59,14 @@ export interface TicketDetails {
 export interface CreateTicketRequest {
   title: string;
   description: string;
-  category: Category;
+  categoryId: number;
 }
 
 export function statusLabel(status: Status): string {
   return status.replace('_', ' ').toLowerCase();
 }
 
-const CATEGORY_LABELS: Record<Category, string> = {
-  TECHNICAL: 'Technical',
-  ACCOUNT: 'Account',
-  BILLING: 'Billing',
-  FEATURE_REQUEST: 'Feature request',
-  OTHER: 'Other',
-};
-
-export function categoryLabel(category: Category): string {
-  return CATEGORY_LABELS[category];
+/** Never blank: a ticket without a category still shows something. */
+export function categoryLabel(category: Category | null | undefined): string {
+  return category?.name || 'Uncategorized';
 }

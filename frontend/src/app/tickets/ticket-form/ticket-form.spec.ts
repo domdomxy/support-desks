@@ -10,6 +10,19 @@ function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, va
   el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input'));
 }
 
+const categories = [
+  { id: 1, name: 'Technical' },
+  { id: 2, name: 'Billing' },
+];
+
+function create() {
+  const fixture = TestBed.createComponent(TicketForm);
+  fixture.detectChanges();
+  TestBed.inject(HttpTestingController).expectOne(`${API_URL}/categories`).flush(categories);
+  fixture.detectChanges();
+  return fixture;
+}
+
 describe('TicketForm', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -19,8 +32,7 @@ describe('TicketForm', () => {
   });
 
   it('needs a category before it sends anything', () => {
-    const fixture = TestBed.createComponent(TicketForm);
-    fixture.detectChanges();
+    const fixture = create();
     const root = fixture.nativeElement as HTMLElement;
 
     type(root.querySelector('input') as HTMLInputElement, 'Printer is broken');
@@ -32,13 +44,16 @@ describe('TicketForm', () => {
     TestBed.inject(HttpTestingController).expectNone(`${API_URL}/tickets`);
   });
 
-  it('sends the chosen category with the ticket', () => {
-    const fixture = TestBed.createComponent(TicketForm);
-    fixture.detectChanges();
+  it('sends the id of the chosen category with the ticket', () => {
+    const fixture = create();
     const root = fixture.nativeElement as HTMLElement;
 
+    expect(Array.from(root.querySelectorAll('option')).map((o) => o.textContent?.trim())).toContain('Billing');
+
     type(root.querySelector('input') as HTMLInputElement, 'Printer is broken');
-    type(root.querySelector('select') as HTMLSelectElement, 'BILLING');
+    const select = root.querySelector('select') as HTMLSelectElement;
+    select.selectedIndex = Array.from(select.options).findIndex((o) => o.textContent?.trim() === 'Billing');
+    select.dispatchEvent(new Event('change'));
     type(root.querySelector('textarea') as HTMLTextAreaElement, 'It does not print anything');
     (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
 
@@ -46,7 +61,7 @@ describe('TicketForm', () => {
     expect(req.request.body).toEqual({
       title: 'Printer is broken',
       description: 'It does not print anything',
-      category: 'BILLING',
+      categoryId: 2,
     });
   });
 });

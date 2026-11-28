@@ -6,7 +6,10 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -37,8 +40,9 @@ public class Ticket {
     @Column(nullable = false, length = 150)
     private String requesterEmail;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    /** Null when the category was deleted by an admin ("uncategorized"). */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "category_id")
     private Category category;
 
     @Enumerated(EnumType.STRING)
@@ -48,6 +52,14 @@ public class Ticket {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Status status;
+
+    /** The owner moved the ticket to their archive. Only hides it from the owner's default list. */
+    @Column(nullable = false)
+    private boolean archivedByOwner;
+
+    /** The owner deleted the ticket from their side. Admins keep it for their records. */
+    @Column(nullable = false)
+    private boolean deletedByOwner;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -92,6 +104,12 @@ public class Ticket {
 
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
+
+    public boolean isArchivedByOwner() { return archivedByOwner; }
+    public void setArchivedByOwner(boolean archivedByOwner) { this.archivedByOwner = archivedByOwner; }
+
+    public boolean isDeletedByOwner() { return deletedByOwner; }
+    public void setDeletedByOwner(boolean deletedByOwner) { this.deletedByOwner = deletedByOwner; }
 
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

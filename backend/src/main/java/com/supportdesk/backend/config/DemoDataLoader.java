@@ -1,9 +1,9 @@
 package com.supportdesk.backend.config;
 
-import com.supportdesk.backend.domain.Category;
 import com.supportdesk.backend.domain.Role;
 import com.supportdesk.backend.domain.User;
 import com.supportdesk.backend.dto.CreateTicketRequest;
+import com.supportdesk.backend.repository.CategoryRepository;
 import com.supportdesk.backend.repository.UserRepository;
 import com.supportdesk.backend.security.AuthUser;
 import com.supportdesk.backend.security.PasswordHasher;
@@ -25,11 +25,14 @@ public class DemoDataLoader implements CommandLineRunner {
     private final UserRepository users;
     private final PasswordHasher hasher;
     private final TicketService tickets;
+    private final CategoryRepository categories;
 
-    public DemoDataLoader(UserRepository users, PasswordHasher hasher, TicketService tickets) {
+    public DemoDataLoader(UserRepository users, PasswordHasher hasher, TicketService tickets,
+                          CategoryRepository categories) {
         this.users = users;
         this.hasher = hasher;
         this.tickets = tickets;
+        this.categories = categories;
     }
 
     @Override
@@ -40,19 +43,24 @@ public class DemoDataLoader implements CommandLineRunner {
         tickets.create(amira, new CreateTicketRequest(
                 "Website is down for all customers",
                 "Since 9am every page returns an error. This is urgent, we are losing orders.",
-                Category.TECHNICAL));
+                categoryId("Technical")));
         tickets.create(amira, new CreateTicketRequest(
                 "Profile picture not saved",
                 "When I upload a new profile picture and refresh, the old one comes back.",
-                Category.ACCOUNT));
+                categoryId("Account")));
         tickets.create(youssef, new CreateTicketRequest(
                 "How to export my invoices?",
                 "I have a question about exporting last year's invoices to PDF.",
-                Category.BILLING));
+                categoryId("Billing")));
         tickets.create(youssef, new CreateTicketRequest(
                 "Possible data breach on my account",
                 "I received a login alert from a country I have never visited.",
-                Category.ACCOUNT));
+                categoryId("Account")));
+    }
+
+    /** The default categories are created by CategoryBootstrap, which runs first. */
+    private Long categoryId(String name) {
+        return categories.findByNameIgnoreCase(name).orElseThrow().getId();
     }
 
     private AuthUser demoUser(String name, String email) {

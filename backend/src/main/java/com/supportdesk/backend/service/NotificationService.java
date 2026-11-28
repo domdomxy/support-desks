@@ -24,10 +24,12 @@ public class NotificationService {
 
     private final NotificationRepository notifications;
     private final UserRepository users;
+    private final PresenceTracker presence;
 
-    public NotificationService(NotificationRepository notifications, UserRepository users) {
+    public NotificationService(NotificationRepository notifications, UserRepository users, PresenceTracker presence) {
         this.notifications = notifications;
         this.users = users;
+        this.presence = presence;
     }
 
     @Transactional
@@ -40,6 +42,34 @@ public class NotificationService {
         for (User admin : users.findByRole(Role.ADMIN)) {
             notifyUser(admin.getId(), ticket, type, message);
         }
+    }
+
+    /** Like notifyUser, but stays quiet if the person has this ticket's conversation open right now. */
+    @Transactional
+    public void notifyUserUnlessViewing(Long recipientId, Ticket ticket, NotificationType type, String message) {
+        if (!presence.isViewing(recipientId, ticket.getId())) {
+            notifyUser(recipientId, ticket, type, message);
+        }
+    }
+
+    /** Like notifyAdmins, but skips every admin who has this ticket's conversation open right now. */
+    @Transactional
+    public void notifyAdminsUnlessViewing(Ticket ticket, NotificationType type, String message) {
+        for (User admin : users.findByRole(Role.ADMIN)) {
+            notifyUserUnlessViewing(admin.getId(), ticket, type, message);
+        }
+    }
+
+    /** Opening a conversation reads its messages, so their "new message" notifications are done. */
+    @Transactional
+    public void markConversationSeen(Long recipientId, Long ticketId) {
+        List<Notification> unseen = notifications.findByRecipientIdAndTicketIdAndTypeAndSeenFalse(
+                recipientId, ticketId, NotificationType.NEW_MESSAGE);
+        if (unseen.isEmpty()) {
+            return;
+        }
+        unseen.forEach(n -> n.setSeen(true));
+        notifications.saveAll(unseen);
     }
 
     @Transactional(readOnly = true)

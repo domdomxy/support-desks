@@ -1,6 +1,5 @@
 package com.supportdesk.backend.service;
 
-import com.supportdesk.backend.domain.Category;
 import com.supportdesk.backend.domain.NotificationType;
 import com.supportdesk.backend.domain.Priority;
 import com.supportdesk.backend.domain.Status;
@@ -44,10 +43,13 @@ public class TicketService {
     private final StatusWorkflow workflow;
     private final AuditService audit;
     private final NotificationService notifications;
+    private final PresenceTracker presence;
+    private final CategoryService categories;
 
     public TicketService(TicketRepository tickets, TicketMessageRepository messages, UserRepository users,
                          TicketPipeline pipeline, StatusWorkflow workflow, AuditService audit,
-                         NotificationService notifications) {
+                         NotificationService notifications, PresenceTracker presence,
+                         CategoryService categories) {
         this.tickets = tickets;
         this.messages = messages;
         this.users = users;
@@ -55,6 +57,8 @@ public class TicketService {
         this.workflow = workflow;
         this.audit = audit;
         this.notifications = notifications;
+        this.presence = presence;
+        this.categories = categories;
     }
 
     @Transactional
@@ -70,7 +74,7 @@ public class TicketService {
         ticket.setRequesterEmail(owner.getEmail());
         ticket.setTitle(request.title());
         ticket.setDescription(request.description());
-        ticket.setCategory(request.category());
+        ticket.setCategory(categories.get(request.categoryId()));
         ticket.setStatus(Status.NEW);
         ticket.setPriority(Priority.MEDIUM);
 
@@ -78,7 +82,7 @@ public class TicketService {
 
         Ticket saved = tickets.save(ticket);
         audit.record(saved.getId(), "CREATED",
-                "Ticket created in category " + saved.getCategory()
+                "Ticket created in category " + saved.getCategory().getName()
                         + ", priority set to " + saved.getPriority() + " automatically");
         notifications.notifyAdmins(saved, NotificationType.TICKET_CREATED,
                 "New ticket " + quoted(saved) + " from " + saved.getRequesterName());
@@ -86,14 +90,20 @@ public class TicketService {
     }
 
     @Transactional(readOnly = true)
-    public List<Ticket> list(AuthUser caller, Status status, Priority priority, Category category) {
+    public List<Ticket> list(AuthUser caller, Status status, Priority priority, Long categoryId, boolean archived) {
+        // Admins see everything. Users see their own tickets that they have not deleted,
+        // either the active ones or (archived = true) the ones they put in the archive.
         List<Ticket> visible = caller.isAdmin()
                 ? tickets.findAll(NEWEST_FIRST)
-                : tickets.findByOwnerId(caller.id(), NEWEST_FIRST);
+                : tickets.findByOwnerId(caller.id(), NEWEST_FIRST).stream()
+                        .filter(t -> !t.isDeletedByOwner())
+                        .filter(t -> t.isArchivedByOwner() == archived)
+                        .toList();
         return visible.stream()
                 .filter(t -> status == null || t.getStatus() == status)
                 .filter(t -> priority == null || t.getPriority() == priority)
-                .filter(t -> category == null || t.getCategory() == category)
+                .filter(t -> categoryId == null
+                        || (t.getCategory() != null && t.getCategory().getId().equals(categoryId)))
                 .toList();
     }
 
@@ -116,14 +126,48 @@ public class TicketService {
         ticket.setStatus(next);
         Ticket saved = tickets.save(ticket);
         audit.record(id, "STATUS_CHANGED", previous + " -> " + next + " by admin");
-        notifications.notifyUser(saved.getOwnerId(), saved, NotificationType.STATUS_CHANGED,
-                "Ticket " + quoted(saved) + " moved to " + next.name().replace('_', ' ').toLowerCase());
+        if (!saved.isDeletedByOwner()) {
+            notifications.notifyUser(saved.getOwnerId(), saved, NotificationType.STATUS_CHANGED,
+                    "Ticket " + quoted(saved) + " moved to " + next.name().replace('_', ' ').toLowerCase());
+        }
         return saved;
     }
 
-    @Transactional(readOnly = true)
+    /** Owner only: moves the ticket to the archive (or back). Nothing else about the ticket changes. */
+    @Transactional
+    public Ticket archive(AuthUser caller, Long id, boolean archived) {
+        Ticket ticket = findOwned(caller, id, "archive");
+        if (ticket.isArchivedByOwner() == archived) {
+            return ticket;
+        }
+        ticket.setArchivedByOwner(archived);
+        Ticket saved = tickets.save(ticket);
+        audit.record(id, archived ? "ARCHIVED" : "UNARCHIVED",
+                archived ? "Moved to the archive by the requester" : "Brought back from the archive by the requester");
+        return saved;
+    }
+
+    /**
+     * Owner only: removes the ticket from the owner's side. It is kept for the admins,
+     * who see that the requester deleted it, and the owner is no longer notified about it.
+     */
+    @Transactional
+    public void deleteForOwner(AuthUser caller, Long id) {
+        Ticket ticket = findOwned(caller, id, "delete");
+        ticket.setDeletedByOwner(true);
+        tickets.save(ticket);
+        audit.record(id, "DELETED_BY_OWNER", "Deleted from the requester's list by the requester");
+    }
+
+    /**
+     * Asking for a conversation's messages means the caller has it open: remember that (so new messages
+     * do not notify them) and clear the "new message" notifications they already had for it.
+     */
+    @Transactional
     public List<TicketMessage> messagesOf(AuthUser caller, Long ticketId) {
         findVisible(caller, ticketId);
+        presence.viewing(caller.id(), ticketId);
+        notifications.markConversationSeen(caller.id(), ticketId);
         return messages.findByTicketIdOrderByCreatedAtAscIdAsc(ticketId);
     }
 
@@ -135,13 +179,16 @@ public class TicketService {
         }
         User author = findAccount(caller);
         TicketMessage saved = messages.save(new TicketMessage(ticketId, author, request.body().trim()));
+        presence.viewing(caller.id(), ticketId); // writing in a conversation means being in it
 
-        // the person on the other side of the conversation hears about it
+        // the person on the other side hears about it, unless they have the conversation open right now
         if (caller.isAdmin()) {
-            notifications.notifyUser(ticket.getOwnerId(), ticket, NotificationType.NEW_MESSAGE,
-                    "Support replied on " + quoted(ticket));
+            if (!ticket.isDeletedByOwner()) {
+                notifications.notifyUserUnlessViewing(ticket.getOwnerId(), ticket, NotificationType.NEW_MESSAGE,
+                        "Support replied on " + quoted(ticket));
+            }
         } else {
-            notifications.notifyAdmins(ticket, NotificationType.NEW_MESSAGE,
+            notifications.notifyAdminsUnlessViewing(ticket, NotificationType.NEW_MESSAGE,
                     author.getName() + " wrote on " + quoted(ticket));
         }
         return saved;
@@ -156,10 +203,18 @@ public class TicketService {
                 .orElseThrow(() -> new UnauthorizedException("This account no longer exists"));
     }
 
+    /** A ticket that belongs to the caller. Admins cannot archive or delete on the owner's behalf. */
+    private Ticket findOwned(AuthUser caller, Long id, String action) {
+        if (caller.isAdmin()) {
+            throw new ForbiddenException("Only the person who created a ticket can " + action + " it");
+        }
+        return findVisible(caller, id);
+    }
+
     /** A ticket the caller may see. For someone else's ticket the answer is "not found", not "forbidden". */
     private Ticket findVisible(AuthUser caller, Long id) {
         return tickets.findById(id)
-                .filter(t -> caller.isAdmin() || t.getOwnerId().equals(caller.id()))
+                .filter(t -> caller.isAdmin() || (t.getOwnerId().equals(caller.id()) && !t.isDeletedByOwner()))
                 .orElseThrow(() -> new NotFoundException("Ticket " + id + " not found"));
     }
 }

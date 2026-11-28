@@ -6,11 +6,11 @@ import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 import { AppNotification, Notifications } from '../../core/notification.model';
 import { NotificationService } from '../../core/notification.service';
 
-const POLL_MS = 10000;
+const POLL_MS = 5000;
 
 /**
  * The bell in the top bar: a badge with the number of unseen notifications and a list of the latest ones.
- * It asks the API for news every few seconds while the person is signed in.
+ * It asks the API for news every 5 seconds while the person is signed in.
  */
 @Component({
   selector: 'app-notification-bell',

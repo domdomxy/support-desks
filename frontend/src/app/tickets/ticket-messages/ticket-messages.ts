@@ -1,28 +1,25 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, ElementRef, OnInit, inject, input, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
+import { Conversation, ConversationService } from '../../core/conversation.service';
 import { errorMessage } from '../../core/http-error';
-import { TicketMessage } from '../../core/ticket.model';
-import { TicketService } from '../../core/ticket.service';
-
-const POLL_MS = 5000;
 
 /**
  * The conversation between a ticket's owner and the admin.
- * It asks the API for new messages every few seconds while the page is open.
+ * The messages come from ConversationService, which is shared: the full ticket page and the chat
+ * window of the same ticket show the same list, and a message sent in one appears in the other.
  */
 @Component({
   selector: 'app-ticket-messages',
   imports: [ReactiveFormsModule, DatePipe],
   templateUrl: './ticket-messages.html',
 })
-export class TicketMessages implements OnInit {
-  private readonly api = inject(TicketService);
-  private readonly destroyRef = inject(DestroyRef);
+export class TicketMessages {
+  private readonly conversations = inject(ConversationService);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
+  private readonly conversation = signal<Conversation | null>(null);
+  private readonly sendError = signal<string | null>(null);
 
   readonly ticketId = input.required<number>();
   readonly closed = input(false);
@@ -30,8 +27,8 @@ export class TicketMessages implements OnInit {
   readonly compact = input(false);
 
   protected readonly me = inject(AuthService).user;
-  protected readonly messages = signal<TicketMessage[]>([]);
-  protected readonly error = signal<string | null>(null);
+  protected readonly messages = computed(() => this.conversation()?.messages() ?? []);
+  protected readonly error = computed(() => this.sendError() ?? this.conversation()?.error() ?? null);
   protected readonly sending = signal(false);
 
   protected readonly draft = new FormControl('', {
@@ -39,25 +36,18 @@ export class TicketMessages implements OnInit {
     validators: [Validators.required, Validators.maxLength(2000)],
   });
 
-  ngOnInit(): void {
-    timer(0, POLL_MS)
-      .pipe(
-        switchMap(() =>
-          this.api.messages(this.ticketId()).pipe(
-            catchError((err) => {
-              this.error.set(errorMessage(err));
-              return EMPTY; // keep polling, the next attempt may work
-            }),
-          ),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((list) => {
-        const grew = list.length > this.messages().length;
-        this.messages.set(list);
-        this.error.set(null);
-        if (grew) this.scrollToEnd();
-      });
+  constructor() {
+    // Join the shared conversation of this ticket, and leave it when the view goes away.
+    effect((onCleanup) => {
+      const id = this.ticketId();
+      untracked(() => this.conversation.set(this.conversations.watch(id)));
+      onCleanup(() => this.conversations.unwatch(id));
+    });
+
+    // Keep the newest message in view whenever one arrives (from the poll or from either composer).
+    effect(() => {
+      if (this.messages().length > 0) this.scrollToEnd();
+    });
   }
 
   protected onSubmit(event: Event): void {
@@ -70,16 +60,14 @@ export class TicketMessages implements OnInit {
     if (!body || this.draft.invalid || this.sending()) return;
 
     this.sending.set(true);
-    this.api.sendMessage(this.ticketId(), body).subscribe({
-      next: (message) => {
-        this.messages.update((list) => [...list, message]);
+    this.conversations.send(this.ticketId(), body).subscribe({
+      next: () => {
         this.draft.reset();
-        this.error.set(null);
+        this.sendError.set(null);
         this.sending.set(false);
-        this.scrollToEnd();
       },
       error: (err) => {
-        this.error.set(errorMessage(err));
+        this.sendError.set(errorMessage(err));
         this.sending.set(false);
       },
     });

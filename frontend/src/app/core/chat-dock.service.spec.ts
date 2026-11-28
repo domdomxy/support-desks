@@ -4,44 +4,68 @@ import { provideRouter } from '@angular/router';
 import { ChatDockService } from './chat-dock.service';
 import { Ticket } from './ticket.model';
 
-const session = {
-  token: 'x',
-  user: { id: 5, name: 'Amira', email: 'amira@example.com', role: 'USER' },
-};
+function sessionFor(role: 'USER' | 'ADMIN') {
+  return { token: 'x', user: { id: 5, name: 'Amira', email: 'amira@example.com', role } };
+}
 
-const ticket = { id: 7, title: 'Printer is broken' } as Ticket;
+const ticket = (id: number) => ({ id, title: `Ticket ${id}` }) as Ticket;
+
+function setup(role: 'USER' | 'ADMIN', width = 1600) {
+  Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+  localStorage.setItem('supportdesk.session', JSON.stringify(sessionFor(role)));
+  TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient()] });
+  return TestBed.inject(ChatDockService);
+}
 
 describe('ChatDockService', () => {
-  beforeEach(() => {
-    localStorage.setItem('supportdesk.session', JSON.stringify(session));
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient()] });
-  });
-
   afterEach(() => localStorage.clear());
 
   it('opens, minimizes and closes', () => {
-    const dock = TestBed.inject(ChatDockService);
-    dock.open(ticket);
-    expect(dock.ticket()?.id).toBe(7);
+    const dock = setup('USER');
+    dock.open(ticket(7));
+    expect(dock.docks().map((d) => d.ticket.id)).toEqual([7]);
 
-    dock.toggle();
-    expect(dock.minimized()).toBe(true);
+    dock.toggle(7);
+    expect(dock.docks()[0].minimized).toBe(true);
 
-    dock.open(ticket); // opening again brings it back up
-    expect(dock.minimized()).toBe(false);
+    dock.open(ticket(7)); // opening again brings it back up, without a second window
+    expect(dock.docks().length).toBe(1);
+    expect(dock.docks()[0].minimized).toBe(false);
 
-    dock.close();
-    expect(dock.ticket()).toBeNull();
+    dock.close(7);
+    expect(dock.docks()).toEqual([]);
   });
 
-  it('closes only when the full page is for the same ticket', () => {
-    const dock = TestBed.inject(ChatDockService);
-    dock.open(ticket);
+  it('gives a user one window: opening another replaces it', () => {
+    const dock = setup('USER');
+    dock.open(ticket(7));
+    dock.open(ticket(8));
+    expect(dock.docks().map((d) => d.ticket.id)).toEqual([8]);
+  });
 
-    dock.closeIfOpenFor(8);
-    expect(dock.ticket()).not.toBeNull();
+  it('lets an admin keep several windows open, and minimize or close each on its own', () => {
+    const dock = setup('ADMIN');
+    dock.open(ticket(1));
+    dock.open(ticket(2));
+    dock.open(ticket(3));
+    expect(dock.docks().map((d) => d.ticket.id)).toEqual([1, 2, 3]);
 
-    dock.closeIfOpenFor(7);
-    expect(dock.ticket()).toBeNull();
+    dock.toggle(2);
+    expect(dock.docks().map((d) => d.minimized)).toEqual([false, true, false]);
+
+    dock.close(1);
+    expect(dock.docks().map((d) => d.ticket.id)).toEqual([2, 3]);
+  });
+
+  it('never opens more windows than fit on the screen', () => {
+    const dock = setup('ADMIN', 1600);
+    [1, 2, 3, 4, 5].forEach((id) => dock.open(ticket(id)));
+    expect(dock.docks().map((d) => d.ticket.id)).toEqual([2, 3, 4, 5]); // the oldest makes room
+
+    TestBed.resetTestingModule();
+    const narrow = setup('ADMIN', 600);
+    narrow.open(ticket(1));
+    narrow.open(ticket(2));
+    expect(narrow.docks().map((d) => d.ticket.id)).toEqual([2]);
   });
 });

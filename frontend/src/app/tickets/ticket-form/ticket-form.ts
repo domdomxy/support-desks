@@ -1,8 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { CategoryService } from '../../core/category.service';
 import { errorMessage } from '../../core/http-error';
-import { CATEGORIES, Category, categoryLabel } from '../../core/ticket.model';
+import { Category } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 
 @Component({
@@ -10,22 +11,29 @@ import { TicketService } from '../../core/ticket.service';
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './ticket-form.html',
 })
-export class TicketForm {
+export class TicketForm implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(TicketService);
   private readonly router = inject(Router);
+  private readonly categoryApi = inject(CategoryService);
 
-  protected readonly categories = CATEGORIES;
-  protected readonly categoryLabel = categoryLabel;
+  protected readonly categories = signal<Category[]>([]);
 
   protected readonly form = this.fb.group({
     title: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(120)]],
-    category: this.fb.control<Category | ''>('', Validators.required),
+    categoryId: this.fb.control<number | null>(null, Validators.required),
     description: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(2000)]],
   });
 
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.categoryApi.list().subscribe({
+      next: (list) => this.categories.set(list),
+      error: (err) => this.error.set(errorMessage(err)),
+    });
+  }
 
   protected showError(name: string): boolean {
     const control = this.form.get(name);
@@ -34,13 +42,13 @@ export class TicketForm {
 
   protected submit(): void {
     const value = this.form.getRawValue();
-    if (this.form.invalid || !value.category) {
+    if (this.form.invalid || value.categoryId === null) {
       this.form.markAllAsTouched();
       return;
     }
     this.submitting.set(true);
     this.error.set(null);
-    this.api.create({ title: value.title, description: value.description, category: value.category }).subscribe({
+    this.api.create({ title: value.title, description: value.description, categoryId: value.categoryId }).subscribe({
       next: (ticket) => this.router.navigate(['/tickets', ticket.id]),
       error: (err) => {
         this.error.set(errorMessage(err));

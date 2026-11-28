@@ -2,40 +2,61 @@ import { Injectable, effect, inject, signal } from '@angular/core';
 import { AuthService } from './auth.service';
 import { Ticket } from './ticket.model';
 
+export interface Dock {
+  /** The ticket as it was when the window was opened. */
+  ticket: Ticket;
+  minimized: boolean;
+}
+
+const DOCK_WIDTH = 350;
+const DOCK_GAP = 12;
+const MAX_ADMIN_DOCKS = 4;
+
 /**
- * Which ticket's chat window is open at the bottom right of the screen.
- * One window at a time. It lives here, not in a page, so it stays open while you move around the app.
+ * Which chat windows are open at the bottom right of the screen.
+ * An admin can keep several open at once (as many as fit on the screen); a user has one.
+ * They live here, not in a page, so they stay open while you move around the app.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatDockService {
-  /** The ticket being chatted about, as it was when the window was opened. Null when closed. */
-  readonly ticket = signal<Ticket | null>(null);
-  readonly minimized = signal(false);
+  private readonly auth = inject(AuthService);
+
+  /** Oldest first. The newest window is shown on the left of the others. */
+  readonly docks = signal<Dock[]>([]);
 
   constructor() {
-    const auth = inject(AuthService);
-    // Never leave one person's chat on screen for the next person to sign in.
+    // Never leave one person's chats on screen for the next person to sign in.
     effect(() => {
-      if (!auth.user()) this.close();
+      if (!this.auth.user()) this.closeAll();
     });
   }
 
   open(ticket: Ticket): void {
-    this.ticket.set(ticket);
-    this.minimized.set(false);
+    const alreadyOpen = this.docks().some((d) => d.ticket.id === ticket.id);
+    if (alreadyOpen) {
+      // opening again brings it back up
+      this.docks.update((list) => list.map((d) => (d.ticket.id === ticket.id ? { ticket, minimized: false } : d)));
+      return;
+    }
+    this.docks.update((list) => [...list, { ticket, minimized: false }].slice(-this.limit()));
   }
 
-  toggle(): void {
-    this.minimized.update((value) => !value);
+  toggle(ticketId: number): void {
+    this.docks.update((list) => list.map((d) => (d.ticket.id === ticketId ? { ...d, minimized: !d.minimized } : d)));
   }
 
-  close(): void {
-    this.ticket.set(null);
-    this.minimized.set(false);
+  close(ticketId: number): void {
+    this.docks.update((list) => list.filter((d) => d.ticket.id !== ticketId));
   }
 
-  /** Used by the full ticket page, which already shows the conversation. */
-  closeIfOpenFor(ticketId: number): void {
-    if (this.ticket()?.id === ticketId) this.close();
+  closeAll(): void {
+    if (this.docks().length > 0) this.docks.set([]);
+  }
+
+  /** Admins get as many windows as fit side by side (at most four); users get one. */
+  private limit(): number {
+    if (!this.auth.isAdmin()) return 1;
+    const fit = Math.floor((window.innerWidth - 16) / (DOCK_WIDTH + DOCK_GAP));
+    return Math.min(MAX_ADMIN_DOCKS, Math.max(1, fit));
   }
 }

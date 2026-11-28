@@ -2,7 +2,6 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { ChatDockService } from '../../core/chat-dock.service';
 import { errorMessage } from '../../core/http-error';
 import { Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
@@ -17,7 +16,6 @@ export class TicketDetail implements OnInit {
   private readonly api = inject(TicketService);
   private readonly route = inject(ActivatedRoute);
   private readonly id = Number(this.route.snapshot.paramMap.get('id'));
-  private readonly dock = inject(ChatDockService);
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly label = statusLabel;
@@ -27,8 +25,6 @@ export class TicketDetail implements OnInit {
   protected readonly busy = signal(false);
 
   ngOnInit(): void {
-    // This page already shows the conversation, so the chat window for it would be a duplicate.
-    this.dock.closeIfOpenFor(this.id);
     this.load();
   }
 

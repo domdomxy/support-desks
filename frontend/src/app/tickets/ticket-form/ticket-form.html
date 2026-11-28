@@ -23,13 +23,13 @@
 
     <label>
       Category
-      <select formControlName="category">
-        <option value="" disabled>Choose a category</option>
-        @for (c of categories; track c) {
-          <option [value]="c">{{ categoryLabel(c) }}</option>
+      <select formControlName="categoryId">
+        <option [ngValue]="null" disabled>Choose a category</option>
+        @for (c of categories(); track c.id) {
+          <option [ngValue]="c.id">{{ c.name }}</option>
         }
       </select>
-      @if (showError('category')) {
+      @if (showError('categoryId')) {
         <span class="field-error">Choose a category.</span>
       }
     </label>

@@ -1,6 +1,6 @@
 <div class="page-head">
   <div>
-    <h1>{{ isAdmin() ? 'All tickets' : 'My tickets' }}</h1>
+    <h1>{{ isAdmin() ? 'All tickets' : archivedView() ? 'Archived tickets' : 'My tickets' }}</h1>
     @if (!loading() && !error()) {
       <p class="muted">{{ tickets().length }} {{ tickets().length === 1 ? 'ticket' : 'tickets' }}</p>
     }
@@ -33,11 +33,18 @@
     Category
     <select (change)="setCategory($any($event.target).value)">
       <option value="">All categories</option>
-      @for (c of categories; track c) {
-        <option [value]="c">{{ categoryLabel(c) }}</option>
+      @for (c of categories(); track c.id) {
+        <option [value]="c.id">{{ c.name }}</option>
       }
     </select>
   </label>
+
+  @if (!isAdmin()) {
+    <div class="segmented" role="group" aria-label="Which tickets to show">
+      <button type="button" [attr.aria-pressed]="!archivedView()" (click)="showArchived(false)">Active</button>
+      <button type="button" [attr.aria-pressed]="archivedView()" (click)="showArchived(true)">Archived</button>
+    </div>
+  }
 </div>
 
 @if (error()) {
@@ -45,6 +52,10 @@
     {{ error() }}
     <button type="button" class="btn" (click)="load()">Retry</button>
   </div>
+}
+
+@if (actionError()) {
+  <div class="alert error" role="alert">{{ actionError() }}</div>
 }
 
 @if (loading()) {
@@ -55,6 +66,9 @@
     @if (isAdmin()) {
       <p class="empty-title">Nothing to show</p>
       <p class="muted">No tickets match these filters.</p>
+    } @else if (archivedView()) {
+      <p class="empty-title">Nothing in the archive</p>
+      <p class="muted">Tickets you archive are kept here, out of your way.</p>
     } @else {
       <p class="empty-title">No tickets yet</p>
       <p class="muted">When something goes wrong, tell support about it. <a routerLink="/new">Create your first ticket.</a></p>
@@ -65,6 +79,7 @@
     <table>
       <thead>
         <tr>
+          <th class="expand-cell"><span class="sr-only">Show description</span></th>
           <th>Priority</th>
           <th>Title</th>
           <th class="hide-sm">Category</th>
@@ -78,9 +93,31 @@
       </thead>
       <tbody>
         @for (t of tickets(); track t.id) {
-          <tr>
+          @let open = expanded().has(t.id);
+          <tr [class.open]="open">
+            <td class="expand-cell">
+              <button
+                type="button"
+                class="icon-btn expand"
+                [class.open]="open"
+                [attr.aria-expanded]="open"
+                [attr.aria-controls]="open ? 'ticket-details-' + t.id : null"
+                [attr.aria-label]="(open ? 'Hide' : 'Show') + ' the description of ' + t.title"
+                (click)="toggle(t.id)"
+              >
+                <span aria-hidden="true">▸</span>
+              </button>
+            </td>
             <td><span [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
-            <td class="title-cell"><a [routerLink]="['/tickets', t.id]">{{ t.title }}</a></td>
+            <td class="title-cell">
+              <a [routerLink]="['/tickets', t.id]">{{ t.title }}</a>
+              <span class="chip show-sm">{{ categoryLabel(t.category) }}</span>
+              @if (isAdmin() && t.deletedByOwner) {
+                <span class="chip warn">Deleted by requester</span>
+              } @else if (isAdmin() && t.archivedByOwner) {
+                <span class="chip">Archived by requester</span>
+              }
+            </td>
             <td class="hide-sm"><span class="chip">{{ categoryLabel(t.category) }}</span></td>
             @if (isAdmin()) {
               <td class="hide-sm">{{ t.requesterName }}</td>
@@ -93,6 +130,37 @@
               </button>
             </td>
           </tr>
+          @if (open) {
+            <tr class="detail-row" [id]="'ticket-details-' + t.id">
+              <td colspan="8">
+                <div class="detail-body">
+                  <h3>Description</h3>
+                  <p class="description">{{ t.description }}</p>
+
+                  <div class="detail-actions">
+                    <a [routerLink]="['/tickets', t.id]" class="btn sm">Open ticket</a>
+
+                    @if (!isAdmin()) {
+                      @if (deletingId() === t.id) {
+                        <span class="confirm-text">Delete this ticket? It disappears from your list.</span>
+                        <button type="button" class="btn sm danger" [disabled]="busyId() !== null" (click)="confirmDelete(t)">
+                          Yes, delete
+                        </button>
+                        <button type="button" class="btn sm" (click)="cancelDelete()">Cancel</button>
+                      } @else {
+                        <button type="button" class="btn sm" [disabled]="busyId() !== null" (click)="archive(t)">
+                          {{ t.archivedByOwner ? 'Unarchive' : 'Archive' }}
+                        </button>
+                        <button type="button" class="btn sm" [disabled]="busyId() !== null" (click)="askDelete(t.id)">
+                          Delete
+                        </button>
+                      }
+                    }
+                  </div>
+                </div>
+              </td>
+            </tr>
+          }
         }
       </tbody>
     </table>

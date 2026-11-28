@@ -11,6 +11,8 @@
       </a>
       @if (user.role === 'USER') {
         <a routerLink="/new" routerLinkActive="active">New ticket</a>
+      } @else {
+        <a routerLink="/categories" routerLinkActive="active">Categories</a>
       }
     </nav>
     <div class="account">
@@ -32,6 +34,10 @@
   <router-outlet />
 </main>
 
-@if (chat.ticket()) {
-  <app-chat-dock />
+@if (chat.docks().length > 0) {
+  <div class="dock-tray">
+    @for (d of chat.docks(); track d.ticket.id) {
+      <app-chat-dock [dock]="d" />
+    }
+  </div>
 }

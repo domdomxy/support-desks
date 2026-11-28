@@ -1,10 +1,10 @@
 package com.supportdesk.backend.controller;
 
-import com.supportdesk.backend.domain.Category;
 import com.supportdesk.backend.domain.Priority;
 import com.supportdesk.backend.domain.Status;
 import com.supportdesk.backend.domain.Ticket;
 import com.supportdesk.backend.domain.TicketMessage;
+import com.supportdesk.backend.dto.ArchiveRequest;
 import com.supportdesk.backend.dto.CreateMessageRequest;
 import com.supportdesk.backend.dto.CreateTicketRequest;
 import com.supportdesk.backend.dto.TicketDetails;
@@ -14,6 +14,7 @@ import com.supportdesk.backend.service.TicketService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,8 +48,9 @@ public class TicketController {
     public List<Ticket> list(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
                              @RequestParam(required = false) Status status,
                              @RequestParam(required = false) Priority priority,
-                             @RequestParam(required = false) Category category) {
-        return service.list(caller, status, priority, category);
+                             @RequestParam(required = false) Long categoryId,
+                             @RequestParam(defaultValue = "false") boolean archived) {
+        return service.list(caller, status, priority, categoryId, archived);
     }
 
     @GetMapping("/{id}")
@@ -62,6 +64,20 @@ public class TicketController {
                                @PathVariable Long id,
                                @Valid @RequestBody UpdateStatusRequest request) {
         return service.changeStatus(caller, id, request.status());
+    }
+
+    @PatchMapping("/{id}/archive")
+    public Ticket archive(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                          @PathVariable Long id,
+                          @Valid @RequestBody ArchiveRequest request) {
+        return service.archive(caller, id, request.archived());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                                       @PathVariable Long id) {
+        service.deleteForOwner(caller, id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/messages")

@@ -8,11 +8,12 @@ import { highlight } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
 import { PRIORITIES, Priority, STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
+import { TimeAgoPipe } from '../../core/time-ago.pipe';
 import { TicketMessages } from '../ticket-messages/ticket-messages';
 
 @Component({
   selector: 'app-ticket-detail',
-  imports: [RouterLink, DatePipe, TicketMessages],
+  imports: [RouterLink, DatePipe, TimeAgoPipe, TicketMessages],
   templateUrl: './ticket-detail.html',
 })
 export class TicketDetail implements OnInit {

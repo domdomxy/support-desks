@@ -31,7 +31,7 @@
         <article class="message automated">
           <header>
             <span class="automated-tag">Automated message</span>
-            <span class="muted">{{ m.createdAt | date: 'dd MMM, HH:mm' }}</span>
+            <span class="muted" [title]="m.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ m.createdAt | timeAgo }}</span>
           </header>
           <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
         </article>
@@ -44,7 +44,7 @@
               @if (m.authorRole === 'ADMIN') {
                 <span class="role">admin</span>
               }
-              <span class="muted">{{ m.createdAt | date: 'dd MMM, HH:mm' }}</span>
+              <span class="muted" [title]="m.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ m.createdAt | timeAgo }}</span>
             </header>
             <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
           </div>

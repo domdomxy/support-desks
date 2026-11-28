@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth.service';
 import { Conversation, ConversationService } from '../../core/conversation.service';
 import { highlight, matcher } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
+import { TimeAgoPipe } from '../../core/time-ago.pipe';
 
 /**
  * The conversation between a ticket's owner and the admin.
@@ -13,7 +14,7 @@ import { errorMessage } from '../../core/http-error';
  */
 @Component({
   selector: 'app-ticket-messages',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, TimeAgoPipe],
   templateUrl: './ticket-messages.html',
 })
 export class TicketMessages {

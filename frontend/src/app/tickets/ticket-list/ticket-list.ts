@@ -21,12 +21,13 @@ import {
   statusLabel,
 } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
+import { TimeAgoPipe } from '../../core/time-ago.pipe';
 
 const PAGE_SIZES = [10, 25, 50];
 
 @Component({
   selector: 'app-ticket-list',
-  imports: [RouterLink, DatePipe, SidePanel, TicketForm],
+  imports: [RouterLink, DatePipe, TimeAgoPipe, SidePanel, TicketForm],
   templateUrl: './ticket-list.html',
 })
 export class TicketList implements OnInit {
@@ -59,10 +60,28 @@ export class TicketList implements OnInit {
     this.archivedView() ? STATUSES : STATUSES.filter((s) => s !== 'CLOSED'),
   );
 
+  /** What the search box currently holds (updated immediately on input). */
+  protected readonly searchInput = signal('');
   /** What the search box was applied with (after a short pause in typing). */
   protected readonly searchTerm = signal('');
   /** True when a search or a filter is on, so an empty list means "no match" and not "no tickets yet". */
   protected readonly filtered = signal(false);
+
+  protected readonly status = signal<Status | ''>('');
+  protected readonly priority = signal<Priority | ''>('');
+  protected readonly categoryId = signal<number | ''>('');
+  protected readonly sort = signal<'priority' | 'newest' | 'oldest' | 'updated' | ''>('');
+  protected readonly hasActiveFilters = computed(
+    () =>
+      !!(
+        this.searchInput().trim() ||
+        this.searchTerm() ||
+        this.status() ||
+        this.priority() ||
+        this.categoryId() !== '' ||
+        this.sort()
+      ),
+  );
 
   protected readonly page = signal(0);
   protected readonly size = signal(PAGE_SIZES[0]);
@@ -86,10 +105,6 @@ export class TicketList implements OnInit {
   protected readonly busyId = signal<number | null>(null);
   protected readonly actionError = signal<string | null>(null);
 
-  private status: Status | '' = '';
-  private priority: Priority | '' = '';
-  private categoryId: number | '' = '';
-  private sort: 'priority' | 'newest' | 'oldest' | 'updated' | '' = '';
   private request?: Subscription;
 
   constructor() {
@@ -97,6 +112,7 @@ export class TicketList implements OnInit {
     this.typed
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((value) => {
+        if (value !== this.searchInput()) return;
         this.searchTerm.set(value.trim());
         this.page.set(0);
         this.load();
@@ -127,29 +143,41 @@ export class TicketList implements OnInit {
   }
 
   protected onSearch(value: string): void {
+    this.searchInput.set(value);
     this.typed.next(value);
   }
 
   protected setStatus(value: string): void {
-    this.status = value as Status | '';
+    this.status.set(value as Status | '');
     this.page.set(0);
     this.load();
   }
 
   protected setPriority(value: string): void {
-    this.priority = value as Priority | '';
+    this.priority.set(value as Priority | '');
     this.page.set(0);
     this.load();
   }
 
   protected setCategory(value: string): void {
-    this.categoryId = value ? Number(value) : '';
+    this.categoryId.set(value ? Number(value) : '');
     this.page.set(0);
     this.load();
   }
 
   protected setSort(value: string): void {
-    this.sort = value as 'priority' | 'newest' | 'oldest' | 'updated' | '';
+    this.sort.set(value as 'priority' | 'newest' | 'oldest' | 'updated' | '');
+    this.page.set(0);
+    this.load();
+  }
+
+  protected clearFilters(): void {
+    this.searchInput.set('');
+    this.searchTerm.set('');
+    this.status.set('');
+    this.priority.set('');
+    this.categoryId.set('');
+    this.sort.set('');
     this.page.set(0);
     this.load();
   }
@@ -157,8 +185,8 @@ export class TicketList implements OnInit {
   protected showArchived(archived: boolean): void {
     if (this.archivedView() === archived) return;
     this.archivedView.set(archived);
-    if (!archived && this.status === 'CLOSED') {
-      this.status = '';
+    if (!archived && this.status() === 'CLOSED') {
+      this.status.set('');
     }
     this.page.set(0);
     this.load();
@@ -192,12 +220,12 @@ export class TicketList implements OnInit {
     this.request?.unsubscribe();
     this.request = this.api
       .list({
-        status: this.status,
-        priority: this.priority,
-        categoryId: this.categoryId,
+        status: this.status(),
+        priority: this.priority(),
+        categoryId: this.categoryId(),
         archived: this.archivedView(),
         search: this.searchTerm(),
-        sort: this.sort,
+        sort: this.sort(),
         page: this.page(),
         size: this.size(),
       })
@@ -207,7 +235,7 @@ export class TicketList implements OnInit {
           this.page.set(result.page); // the server brings a page past the end back to the last one
           this.totalItems.set(result.totalItems);
           this.totalPages.set(result.totalPages);
-          this.filtered.set(!!(this.status || this.priority || this.categoryId !== '' || this.searchTerm()));
+          this.filtered.set(!!(this.status() || this.priority() || this.categoryId() !== '' || this.searchTerm()));
           this.error.set(null);
           this.loaded.set(true);
           this.loading.set(false);

@@ -395,5 +395,38 @@ describe('TicketList', () => {
     click(root, 'button.expand');
     fixture.detectChanges();
     expect(buttonWithText(root, 'Unarchive')).toBeUndefined();
+    expect(root.querySelector('.detail-actions a')).toBeNull();
+  });
+
+  it('clears all filters, search, and sort back to defaults', async () => {
+    const { http, root, fixture } = await setup('USER', pageOf([ticket(1)]));
+
+    expect(buttonWithText(root, 'Clear filters')).toBeUndefined();
+
+    const statusSelect = root.querySelectorAll('select')[0] as HTMLSelectElement;
+    statusSelect.value = 'NEW';
+    statusSelect.dispatchEvent(new Event('change'));
+    tickets(http, { status: 'NEW' }).flush(pageOf([ticket(1)]));
+    fixture.detectChanges();
+
+    const sortSelect = root.querySelectorAll('select')[3] as HTMLSelectElement;
+    sortSelect.value = 'oldest';
+    sortSelect.dispatchEvent(new Event('change'));
+    tickets(http, { status: 'NEW', sort: 'oldest' }).flush(pageOf([ticket(1)]));
+    fixture.detectChanges();
+
+    const clearBtn = buttonWithText(root, 'Clear filters');
+    expect(clearBtn).toBeDefined();
+    clearBtn.click();
+
+    const req = tickets(http, {});
+    expect(req.request.params.has('status')).toBe(false);
+    expect(req.request.params.has('sort')).toBe(false);
+    req.flush(pageOf([ticket(1)]));
+    fixture.detectChanges();
+
+    expect(statusSelect.value).toBe('');
+    expect(sortSelect.value).toBe('');
+    expect(buttonWithText(root, 'Clear filters')).toBeUndefined();
   });
 });

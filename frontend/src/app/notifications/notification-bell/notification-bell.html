@@ -44,7 +44,7 @@
                 <span class="notif-dot" aria-hidden="true"></span>
                 <span class="notif-text">
                   <span>{{ n.message }}</span>
-                  <span class="muted">{{ n.createdAt | date: 'dd MMM, HH:mm' }}</span>
+                  <span class="muted" [title]="n.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ n.createdAt | timeAgo }}</span>
                   @if (!n.seen) {
                     <span class="sr-only">Unread</span>
                   }

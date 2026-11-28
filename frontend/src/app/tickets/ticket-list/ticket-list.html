@@ -27,10 +27,15 @@
       <input
         type="search"
         autocomplete="off"
+        [value]="searchInput()"
         [placeholder]="isAdmin() ? 'Title, description, requester or category' : 'Title, description or category'"
         (input)="onSearch($any($event.target).value)"
       />
     </label>
+
+    @if (hasActiveFilters()) {
+      <button type="button" class="btn-link clear-filters" (click)="clearFilters()">Clear filters</button>
+    }
 
     <div class="segmented" role="group" aria-label="Which tickets to show">
       <button type="button" [attr.aria-pressed]="!archivedView()" (click)="showArchived(false)">Active</button>
@@ -41,7 +46,7 @@
   <div class="toolbar-filters">
     <label>
       Status
-      <select (change)="setStatus($any($event.target).value)">
+      <select [value]="status()" (change)="setStatus($any($event.target).value)">
         <option value="">All statuses</option>
         @for (s of visibleStatuses(); track s) {
           <option [value]="s">{{ label(s) }}</option>
@@ -50,7 +55,7 @@
     </label>
     <label>
       Priority
-      <select (change)="setPriority($any($event.target).value)">
+      <select [value]="priority()" (change)="setPriority($any($event.target).value)">
         <option value="">All priorities</option>
         @for (p of priorities; track p) {
           <option [value]="p">{{ p.toLowerCase() }}</option>
@@ -59,7 +64,7 @@
     </label>
     <label>
       Category
-      <select (change)="setCategory($any($event.target).value)">
+      <select [value]="categoryId()" (change)="setCategory($any($event.target).value)">
         <option value="">All categories</option>
         @for (c of categories(); track c.id) {
           <option [value]="c.id">{{ c.name }}</option>
@@ -68,7 +73,7 @@
     </label>
     <label>
       Sort
-      <select (change)="setSort($any($event.target).value)">
+      <select [value]="sort()" (change)="setSort($any($event.target).value)">
         <option value="">{{ archivedView() ? 'Recently updated' : 'Priority first' }}</option>
         <option value="updated">Recently updated</option>
         <option value="newest">Newest first</option>
@@ -102,6 +107,7 @@
     @if (filtered()) {
       <p class="empty-title">Nothing to show</p>
       <p class="muted">No tickets match your search and filters.</p>
+      <button type="button" class="btn sm" (click)="clearFilters()">Clear filters</button>
     } @else if (isAdmin()) {
       <p class="empty-title">{{ archivedView() ? 'Nothing in the archive' : 'No tickets yet' }}</p>
       <p class="muted">
@@ -171,7 +177,7 @@
               <td class="hide-sm">{{ t.requesterName }}</td>
             }
             <td><span [class]="'status ' + t.status">{{ label(t.status) }}</span></td>
-            <td class="date hide-sm">{{ t.createdAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+            <td class="date hide-sm" [title]="t.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ t.createdAt | timeAgo }}</td>
             <td class="chat-cell">
               <button type="button" class="btn sm" [attr.aria-label]="'Open chat for ' + t.title" (click)="dock.open(t)">
                 Chat
@@ -186,8 +192,6 @@
                   <p class="description">@for (s of highlight(t.description, searchTerm()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
 
                   <div class="detail-actions">
-                    <a [routerLink]="['/tickets', t.id]" class="btn sm">Open ticket</a>
-
                     @if (deletingId() === t.id) {
                       <span class="confirm-text">Delete this ticket? It disappears from your list.</span>
                       <button type="button" class="btn sm danger" [disabled]="busyId() !== null" (click)="confirmDelete(t)">

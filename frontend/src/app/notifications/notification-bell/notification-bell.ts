@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 import { AppNotification, Notifications } from '../../core/notification.model';
 import { NotificationService } from '../../core/notification.service';
+import { TimeAgoPipe } from '../../core/time-ago.pipe';
 
 const POLL_MS = 5000;
 
@@ -14,7 +15,7 @@ const POLL_MS = 5000;
  */
 @Component({
   selector: 'app-notification-bell',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, TimeAgoPipe],
   templateUrl: './notification-bell.html',
   host: {
     '(document:click)': 'onDocumentClick($event)',

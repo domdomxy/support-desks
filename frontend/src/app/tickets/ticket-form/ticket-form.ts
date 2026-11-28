@@ -1,21 +1,24 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
 import { CategoryService } from '../../core/category.service';
 import { errorMessage } from '../../core/http-error';
-import { Category } from '../../core/ticket.model';
+import { Category, Ticket } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 
 @Component({
   selector: 'app-ticket-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule],
   templateUrl: './ticket-form.html',
 })
+/** The form to create a ticket. It lives in a side panel on the ticket list and tells its parent how it ended. */
 export class TicketForm implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(TicketService);
-  private readonly router = inject(Router);
   private readonly categoryApi = inject(CategoryService);
+
+  /** The ticket that was just created. */
+  readonly created = output<Ticket>();
+  readonly cancelled = output<void>();
 
   protected readonly categories = signal<Category[]>([]);
 
@@ -49,7 +52,7 @@ export class TicketForm implements OnInit {
     this.submitting.set(true);
     this.error.set(null);
     this.api.create({ title: value.title, description: value.description, categoryId: value.categoryId }).subscribe({
-      next: (ticket) => this.router.navigate(['/tickets', ticket.id]),
+      next: (ticket) => this.created.emit(ticket),
       error: (err) => {
         this.error.set(errorMessage(err));
         this.submitting.set(false);

@@ -98,4 +98,21 @@ describe('CategoryManager', () => {
 
     expect(root.querySelector('.alert')?.textContent).toContain('already exists');
   });
+
+  it('searches the categories', async () => {
+    const { fixture, root } = await setup();
+    const input = root.querySelector('#category-search') as HTMLInputElement;
+
+    input.value = 'tech';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.category-list li').length).toBe(1);
+    expect(root.querySelector('.category-list mark')?.textContent).toBe('Tech');
+
+    input.value = 'zzz';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelector('.category-list')).toBeNull();
+    expect(root.textContent).toContain('No category matches');
+  });
 });

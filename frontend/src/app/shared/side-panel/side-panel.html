@@ -1,0 +1,22 @@
+<div class="panel-backdrop" aria-hidden="true"></div>
+
+<div
+  #panel
+  class="side-panel"
+  role="dialog"
+  aria-modal="true"
+  tabindex="-1"
+  [attr.aria-labelledby]="titleId"
+  (keydown)="onKeydown($event)"
+>
+  <header class="panel-head">
+    <h2 [id]="titleId">{{ heading() }}</h2>
+    <button type="button" class="icon-btn panel-close" aria-label="Close panel" (click)="close()">
+      <span aria-hidden="true">✕</span>
+    </button>
+  </header>
+
+  <div class="panel-body">
+    <ng-content />
+  </div>
+</div>

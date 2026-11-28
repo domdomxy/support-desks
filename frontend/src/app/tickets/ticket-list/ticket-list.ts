@@ -1,11 +1,15 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { CategoryService } from '../../core/category.service';
 import { ChatDockService } from '../../core/chat-dock.service';
+import { highlight } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
+import { SidePanel } from '../../shared/side-panel/side-panel';
+import { TicketForm } from '../ticket-form/ticket-form';
 import {
   Category,
   PRIORITIES,
@@ -18,30 +22,54 @@ import {
 } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 
+const PAGE_SIZES = [10, 25, 50];
+
 @Component({
   selector: 'app-ticket-list',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, SidePanel, TicketForm],
   templateUrl: './ticket-list.html',
 })
 export class TicketList implements OnInit {
   private readonly api = inject(TicketService);
   private readonly categoryApi = inject(CategoryService);
+  private readonly typed = new Subject<string>();
 
   protected readonly dock = inject(ChatDockService);
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly statuses = STATUSES;
   protected readonly priorities = PRIORITIES;
+  protected readonly pageSizes = PAGE_SIZES;
   protected readonly label = statusLabel;
   protected readonly categoryLabel = categoryLabel;
+  protected readonly highlight = highlight;
 
   protected readonly categories = signal<Category[]>([]);
   protected readonly tickets = signal<Ticket[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
-  /** Users only: look at their archived tickets instead of the active ones. */
+  /** Look at the archive (users: their own, admins: the admins') instead of the active tickets. */
   protected readonly archivedView = signal(false);
+
+  /** What the search box was applied with (after a short pause in typing). */
+  protected readonly searchTerm = signal('');
+  /** True when a search or a filter is on, so an empty list means "no match" and not "no tickets yet". */
+  protected readonly filtered = signal(false);
+
+  protected readonly page = signal(0);
+  protected readonly size = signal(PAGE_SIZES[0]);
+  protected readonly totalItems = signal(0);
+  protected readonly totalPages = signal(0);
+  protected readonly firstShown = computed(() => (this.totalItems() === 0 ? 0 : this.page() * this.size() + 1));
+  protected readonly lastShown = computed(() => Math.min((this.page() + 1) * this.size(), this.totalItems()));
+  /** Not worth showing for a handful of tickets. */
+  protected readonly showPager = computed(() => this.totalItems() > PAGE_SIZES[0]);
+
+  /** Users only: the "create ticket" panel is open. */
+  protected readonly creating = signal(false);
+  /** The ticket that was just created, for the confirmation message. */
+  protected readonly justCreated = signal<Ticket | null>(null);
 
   /** Ids of the rows that are open to show the description. */
   protected readonly expanded = signal<ReadonlySet<number>>(new Set());
@@ -55,30 +83,78 @@ export class TicketList implements OnInit {
   private priority: Priority | '' = '';
   private categoryId: number | '' = '';
 
+  constructor() {
+    // Search as you type, but wait for a short pause so every key press is not a request.
+    this.typed
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((value) => {
+        this.searchTerm.set(value.trim());
+        this.page.set(0);
+        this.load();
+      });
+  }
+
   ngOnInit(): void {
     // The filter needs the list too; if it cannot load, the tickets still show.
     this.categoryApi.list().subscribe({ next: (list) => this.categories.set(list), error: () => undefined });
     this.load();
   }
 
+  protected openCreate(): void {
+    this.creating.set(true);
+  }
+
+  protected closeCreate(): void {
+    this.creating.set(false);
+  }
+
+  /** The new ticket is the newest one, so go to the first page of the active tickets to see it. */
+  protected onCreated(ticket: Ticket): void {
+    this.creating.set(false);
+    this.justCreated.set(ticket);
+    this.archivedView.set(false);
+    this.page.set(0);
+    this.load(true);
+  }
+
+  protected onSearch(value: string): void {
+    this.typed.next(value);
+  }
+
   protected setStatus(value: string): void {
     this.status = value as Status | '';
+    this.page.set(0);
     this.load();
   }
 
   protected setPriority(value: string): void {
     this.priority = value as Priority | '';
+    this.page.set(0);
     this.load();
   }
 
   protected setCategory(value: string): void {
     this.categoryId = value ? Number(value) : '';
+    this.page.set(0);
     this.load();
   }
 
   protected showArchived(archived: boolean): void {
     if (this.archivedView() === archived) return;
     this.archivedView.set(archived);
+    this.page.set(0);
+    this.load();
+  }
+
+  protected setSize(value: string): void {
+    this.size.set(Number(value));
+    this.page.set(0);
+    this.load();
+  }
+
+  protected goTo(page: number): void {
+    if (page < 0 || page >= this.totalPages()) return;
+    this.page.set(page);
     this.load();
   }
 
@@ -91,24 +167,44 @@ export class TicketList implements OnInit {
     if (this.deletingId() === id) this.deletingId.set(null);
   }
 
-  protected load(): void {
-    this.loading.set(true);
-    this.api.list(this.status, this.priority, this.categoryId, !this.isAdmin() && this.archivedView()).subscribe({
-      next: (tickets) => {
-        this.tickets.set(tickets);
-        this.error.set(null);
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.error.set(errorMessage(err));
-        this.loading.set(false);
-      },
-    });
+  /** `quiet` refreshes the list without swapping it for "Loading…" (after archiving or deleting). */
+  protected load(quiet = false): void {
+    if (!quiet) this.loading.set(true);
+    this.api
+      .list({
+        status: this.status,
+        priority: this.priority,
+        categoryId: this.categoryId,
+        archived: this.archivedView(),
+        search: this.searchTerm(),
+        page: this.page(),
+        size: this.size(),
+      })
+      .subscribe({
+        next: (result) => {
+          this.tickets.set(result.items);
+          this.page.set(result.page); // the server brings a page past the end back to the last one
+          this.totalItems.set(result.totalItems);
+          this.totalPages.set(result.totalPages);
+          this.filtered.set(!!(this.status || this.priority || this.categoryId !== '' || this.searchTerm()));
+          this.error.set(null);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.error.set(errorMessage(err));
+          this.loading.set(false);
+        },
+      });
+  }
+
+  /** Whether the ticket is in the caller's own archive: the admins' for an admin, the user's for a user. */
+  protected isArchived(ticket: Ticket): boolean {
+    return this.isAdmin() ? ticket.archivedByAdmin : ticket.archivedByOwner;
   }
 
   /** Archive (or bring back): the ticket leaves this view and shows up in the other one. */
   protected archive(ticket: Ticket): void {
-    this.act(ticket, this.api.archive(ticket.id, !ticket.archivedByOwner));
+    this.act(ticket, this.api.archive(ticket.id, !this.isArchived(ticket)));
   }
 
   protected askDelete(id: number): void {
@@ -130,7 +226,6 @@ export class TicketList implements OnInit {
     request.subscribe({
       next: () => {
         after?.();
-        this.tickets.update((list) => list.filter((t) => t.id !== ticket.id));
         this.expanded.update((open) => {
           const next = new Set(open);
           next.delete(ticket.id);
@@ -138,6 +233,7 @@ export class TicketList implements OnInit {
         });
         this.deletingId.set(null);
         this.busyId.set(null);
+        this.load(true); // the pages shift when a ticket leaves, so ask the server again
       },
       error: (err: unknown) => {
         this.actionError.set(errorMessage(err));

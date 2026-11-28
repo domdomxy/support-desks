@@ -3,6 +3,7 @@ import { Component, ElementRef, computed, effect, inject, input, signal, untrack
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { Conversation, ConversationService } from '../../core/conversation.service';
+import { highlight, matcher } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
 
 /**
@@ -25,9 +26,18 @@ export class TicketMessages {
   readonly closed = input(false);
   /** Compact layout for the chat window: no card, no heading, a one-row composer. */
   readonly compact = input(false);
+  /** A search from the ticket page: only the messages that contain it are shown, with the match marked. */
+  readonly query = input('');
 
   protected readonly me = inject(AuthService).user;
   protected readonly messages = computed(() => this.conversation()?.messages() ?? []);
+  protected readonly highlight = highlight;
+  protected readonly searching = computed(() => this.query().trim().length > 0);
+  protected readonly visible = computed(() => {
+    if (!this.searching()) return this.messages();
+    const matches = matcher(this.query());
+    return this.messages().filter((m) => matches(m.body) || matches(m.authorName));
+  });
   protected readonly error = computed(() => this.sendError() ?? this.conversation()?.error() ?? null);
   protected readonly sending = signal(false);
 

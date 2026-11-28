@@ -61,4 +61,33 @@ describe('TicketMessages', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
   });
+
+  it('shows only the messages that match a search, and marks the match', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    TestBed.inject(HttpTestingController).expectOne(`${API_URL}/tickets/7/messages`).flush([
+      { id: 1, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: 'My invoice is wrong', createdAt: '2026-11-28T10:00:00Z' },
+      { id: 2, ticketId: 7, authorId: 1, authorName: 'Support Admin', authorRole: 'ADMIN', body: 'Checking the INVOICE now', createdAt: '2026-11-28T10:05:00Z' },
+      { id: 3, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: 'Thanks', createdAt: '2026-11-28T10:06:00Z' },
+    ]);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.componentRef.setInput('query', 'invoice');
+    fixture.detectChanges();
+
+    expect(root.querySelectorAll('.message').length).toBe(2);
+    expect(root.textContent).not.toContain('Thanks');
+    expect(Array.from(root.querySelectorAll('mark')).map((m) => m.textContent)).toEqual(['invoice', 'INVOICE']);
+    expect(root.querySelector('.search-status')?.textContent).toContain('Showing 2 of 3 messages');
+
+    fixture.componentRef.setInput('query', 'nothing like this');
+    fixture.detectChanges();
+    expect(root.textContent).toContain('No messages match');
+
+    fixture.componentRef.setInput('query', '');
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.message').length).toBe(3);
+  });
 });

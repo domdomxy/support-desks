@@ -27,8 +27,27 @@
     <p class="muted">Add one above. Users cannot create tickets without a category to choose.</p>
   </div>
 } @else {
+  <div class="list-search">
+    <label class="sr-only" for="category-search">Search categories</label>
+    <input
+      id="category-search"
+      type="search"
+      autocomplete="off"
+      placeholder="Search categories"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)"
+    />
+  </div>
+}
+
+@if (!loading() && categories().length > 0 && visible().length === 0) {
+  <div class="empty">
+    <p class="empty-title">Nothing to show</p>
+    <p class="muted">No category matches “{{ search().trim() }}”.</p>
+  </div>
+} @else if (visible().length > 0) {
   <ul class="card category-list">
-    @for (c of categories(); track c.id) {
+    @for (c of visible(); track c.id) {
       <li>
         @if (editingId() === c.id) {
           <form class="category-edit" (submit)="saveEdit($event, c)">
@@ -44,7 +63,7 @@
             <button type="button" class="btn sm" (click)="cancelDelete()">Cancel</button>
           </span>
         } @else {
-          <span class="category-name">{{ c.name }}</span>
+          <span class="category-name">@for (s of highlight(c.name, search()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</span>
           <span class="category-actions">
             <button type="button" class="btn sm" [attr.aria-label]="'Rename ' + c.name" (click)="startEdit(c)">Rename</button>
             <button type="button" class="btn sm" [attr.aria-label]="'Delete ' + c.name" (click)="askDelete(c)">Delete</button>

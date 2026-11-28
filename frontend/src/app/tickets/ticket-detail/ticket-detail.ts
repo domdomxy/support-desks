@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { highlight } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
 import { STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
@@ -21,6 +22,9 @@ export class TicketDetail implements OnInit {
   protected readonly label = statusLabel;
   protected readonly track = STATUSES;
   protected readonly categoryLabel = categoryLabel;
+  protected readonly highlight = highlight;
+  /** What the person is looking for in this ticket: its description and its conversation. */
+  protected readonly search = signal('');
   protected readonly details = signal<TicketDetails | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);

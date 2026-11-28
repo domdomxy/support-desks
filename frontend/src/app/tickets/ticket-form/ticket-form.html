@@ -1,52 +1,43 @@
-<a routerLink="/" class="back-link"><span aria-hidden="true">←</span> Back to tickets</a>
+<p class="muted panel-intro">Describe the problem. The support system sets the priority for you.</p>
 
-<div class="card form-card">
-  <div class="page-head">
-    <div>
-      <h1>Create ticket</h1>
-      <p class="muted">Describe the problem. The support system sets the priority for you.</p>
-    </div>
+@if (error()) {
+  <div class="alert error" role="alert">{{ error() }}</div>
+}
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="form">
+  <label>
+    Title
+    <input formControlName="title" />
+    @if (showError('title')) {
+      <span class="field-error">The title needs 5 to 120 characters.</span>
+    }
+  </label>
+
+  <label>
+    Category
+    <select formControlName="categoryId">
+      <option [ngValue]="null" disabled>Choose a category</option>
+      @for (c of categories(); track c.id) {
+        <option [ngValue]="c.id">{{ c.name }}</option>
+      }
+    </select>
+    @if (showError('categoryId')) {
+      <span class="field-error">Choose a category.</span>
+    }
+  </label>
+
+  <label>
+    What happened?
+    <textarea formControlName="description" rows="8"></textarea>
+    @if (showError('description')) {
+      <span class="field-error">The description needs 10 to 2000 characters.</span>
+    }
+  </label>
+
+  <div class="actions">
+    <button type="submit" class="btn primary" [disabled]="submitting()">
+      {{ submitting() ? 'Creating…' : 'Create ticket' }}
+    </button>
+    <button type="button" class="btn" (click)="cancelled.emit()">Cancel</button>
   </div>
-
-  @if (error()) {
-    <div class="alert error" role="alert">{{ error() }}</div>
-  }
-
-  <form [formGroup]="form" (ngSubmit)="submit()" class="form">
-    <label>
-      Title
-      <input formControlName="title" />
-      @if (showError('title')) {
-        <span class="field-error">The title needs 5 to 120 characters.</span>
-      }
-    </label>
-
-    <label>
-      Category
-      <select formControlName="categoryId">
-        <option [ngValue]="null" disabled>Choose a category</option>
-        @for (c of categories(); track c.id) {
-          <option [ngValue]="c.id">{{ c.name }}</option>
-        }
-      </select>
-      @if (showError('categoryId')) {
-        <span class="field-error">Choose a category.</span>
-      }
-    </label>
-
-    <label>
-      What happened?
-      <textarea formControlName="description" rows="7"></textarea>
-      @if (showError('description')) {
-        <span class="field-error">The description needs 10 to 2000 characters.</span>
-      }
-    </label>
-
-    <div class="actions">
-      <button type="submit" class="btn primary" [disabled]="submitting()">
-        {{ submitting() ? 'Creating…' : 'Create ticket' }}
-      </button>
-      <a routerLink="/" class="btn">Cancel</a>
-    </div>
-  </form>
-</div>
+</form>

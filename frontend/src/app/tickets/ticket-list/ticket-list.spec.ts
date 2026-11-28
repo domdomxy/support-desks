@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { API_URL } from '../../core/config';
-import { Ticket } from '../../core/ticket.model';
+import { Ticket, TicketPage } from '../../core/ticket.model';
 import { TicketList } from './ticket-list';
 
 const ticket = (id: number, extra: Partial<Ticket> = {}): Ticket => ({
@@ -18,13 +18,23 @@ const ticket = (id: number, extra: Partial<Ticket> = {}): Ticket => ({
   priority: 'MEDIUM',
   status: 'NEW',
   archivedByOwner: false,
+  archivedByAdmin: false,
   deletedByOwner: false,
   createdAt: '2026-11-28T10:00:00Z',
   updatedAt: '2026-11-28T10:00:00Z',
   ...extra,
 });
 
-async function setup(role: 'USER' | 'ADMIN', tickets: Ticket[]) {
+const pageOf = (items: Ticket[], extra: Partial<TicketPage> = {}): TicketPage => ({
+  items,
+  page: 0,
+  size: 10,
+  totalItems: items.length,
+  totalPages: items.length === 0 ? 0 : 1,
+  ...extra,
+});
+
+async function setup(role: 'USER' | 'ADMIN', first: TicketPage) {
   localStorage.setItem(
     'supportdesk.session',
     JSON.stringify({ token: 'x', user: { id: 5, name: 'Amira', email: 'amira@example.com', role } }),
@@ -38,7 +48,7 @@ async function setup(role: 'USER' | 'ADMIN', tickets: Ticket[]) {
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
   http.expectOne(`${API_URL}/categories`).flush([{ id: 1, name: 'Technical' }]);
-  http.expectOne((r) => r.url === `${API_URL}/tickets`).flush(tickets);
+  http.expectOne((r) => r.url === `${API_URL}/tickets`).flush(first);
   fixture.detectChanges();
   return { fixture, http, root: fixture.nativeElement as HTMLElement };
 }
@@ -51,11 +61,16 @@ function buttonWithText(root: HTMLElement, text: string): HTMLButtonElement {
   return Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
 }
 
+const tickets = (http: HttpTestingController, params: Record<string, string> = {}) =>
+  http.expectOne(
+    (r) => r.url === `${API_URL}/tickets` && Object.entries(params).every(([k, v]) => r.params.get(k) === v),
+  );
+
 describe('TicketList', () => {
   afterEach(() => localStorage.clear());
 
   it('opens and closes the description of a row', async () => {
-    const { fixture, root } = await setup('USER', [ticket(1), ticket(2)]);
+    const { fixture, root } = await setup('USER', pageOf([ticket(1), ticket(2)]));
     expect(root.textContent).not.toContain('Description of ticket 1');
 
     click(root, 'button.expand');
@@ -69,26 +84,53 @@ describe('TicketList', () => {
     expect(root.textContent).not.toContain('Description of ticket 1');
   });
 
-  it('lets an admin open a row too, but without archive and delete', async () => {
-    const { fixture, root } = await setup('ADMIN', [ticket(1, { deletedByOwner: true })]);
+  it('lets an admin open a row and archive it, but not delete it', async () => {
+    const { fixture, root } = await setup('ADMIN', pageOf([ticket(1, { deletedByOwner: true })]));
     expect(root.textContent).toContain('Deleted by requester');
 
     click(root, 'button.expand');
     fixture.detectChanges();
     expect(root.textContent).toContain('Description of ticket 1');
-    expect(buttonWithText(root, 'Archive')).toBeUndefined();
+    expect(buttonWithText(root, 'Archive')).toBeDefined();
     expect(buttonWithText(root, 'Delete')).toBeUndefined();
   });
 
-  it('archives a ticket and takes it out of the active list', async () => {
-    const { fixture, http, root } = await setup('USER', [ticket(1), ticket(2)]);
+  it('lets an admin archive a ticket into the admins\' archive and asks the server again', async () => {
+    const { fixture, http, root } = await setup('ADMIN', pageOf([ticket(1), ticket(2)]));
     click(root, 'button.expand');
     fixture.detectChanges();
 
     buttonWithText(root, 'Archive').click();
     const req: TestRequest = http.expectOne({ method: 'PATCH', url: `${API_URL}/tickets/1/archive` });
     expect(req.request.body).toEqual({ archived: true });
-    req.flush(ticket(1, { archivedByOwner: true }));
+    req.flush(ticket(1, { archivedByAdmin: true }));
+
+    tickets(http).flush(pageOf([ticket(2)])); // refreshed list: the archived ticket is gone
+    fixture.detectChanges();
+    expect(root.textContent).not.toContain('Ticket 1');
+    expect(root.textContent).toContain('Ticket 2');
+  });
+
+  it('offers "Unarchive" for a ticket in the admins\' archive', async () => {
+    const { fixture, http, root } = await setup('ADMIN', pageOf([]));
+    buttonWithText(root, 'Archived').click();
+    tickets(http, { archived: 'true' }).flush(pageOf([ticket(4, { archivedByAdmin: true })]));
+    fixture.detectChanges();
+
+    click(root, 'button.expand');
+    fixture.detectChanges();
+    expect(buttonWithText(root, 'Unarchive')).toBeDefined();
+    expect(root.textContent).toContain('Archived tickets');
+  });
+
+  it('archives a user\'s ticket and takes it out of the active list', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1), ticket(2)]));
+    click(root, 'button.expand');
+    fixture.detectChanges();
+
+    buttonWithText(root, 'Archive').click();
+    http.expectOne({ method: 'PATCH', url: `${API_URL}/tickets/1/archive` }).flush(ticket(1, { archivedByOwner: true }));
+    tickets(http).flush(pageOf([ticket(2)]));
     fixture.detectChanges();
 
     expect(root.textContent).not.toContain('Ticket 1');
@@ -96,7 +138,7 @@ describe('TicketList', () => {
   });
 
   it('asks before deleting, then removes the ticket and closes its chat window', async () => {
-    const { fixture, http, root } = await setup('USER', [ticket(1), ticket(2)]);
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1), ticket(2)]));
     const dock = TestBed.inject(ChatDockService);
     dock.open(ticket(1));
     click(root, 'button.expand');
@@ -109,6 +151,7 @@ describe('TicketList', () => {
 
     buttonWithText(root, 'Yes, delete').click();
     http.expectOne({ method: 'DELETE', url: `${API_URL}/tickets/1` }).flush(null);
+    tickets(http).flush(pageOf([ticket(2)]));
     fixture.detectChanges();
 
     expect(root.textContent).not.toContain('Ticket 1');
@@ -116,11 +159,10 @@ describe('TicketList', () => {
   });
 
   it('switches between the active and the archived tickets', async () => {
-    const { fixture, http, root } = await setup('USER', [ticket(1)]);
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1)]));
 
     buttonWithText(root, 'Archived').click();
-    const req = http.expectOne((r) => r.url === `${API_URL}/tickets` && r.params.get('archived') === 'true');
-    req.flush([ticket(3, { archivedByOwner: true })]);
+    tickets(http, { archived: 'true' }).flush(pageOf([ticket(3, { archivedByOwner: true })]));
     fixture.detectChanges();
 
     expect(root.textContent).toContain('Archived tickets');
@@ -128,11 +170,137 @@ describe('TicketList', () => {
   });
 
   it('filters by the id of a category', async () => {
-    const { http, root } = await setup('USER', [ticket(1)]);
+    const { http, root } = await setup('USER', pageOf([ticket(1)]));
     const select = root.querySelectorAll('select')[2] as HTMLSelectElement;
     select.value = '1';
     select.dispatchEvent(new Event('change'));
 
-    http.expectOne((r) => r.url === `${API_URL}/tickets` && r.params.get('categoryId') === '1').flush([]);
+    tickets(http, { categoryId: '1' }).flush(pageOf([]));
+  });
+
+  it('searches after a short pause in typing, and marks the match', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1), ticket(2)]));
+    const input = root.querySelector('input[type="search"]') as HTMLInputElement;
+
+    input.value = 'ticket 2';
+    input.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 50));
+    http.expectNone((r) => r.url === `${API_URL}/tickets`); // still typing: nothing sent yet
+
+    await new Promise((r) => setTimeout(r, 350));
+    tickets(http, { q: 'ticket 2' }).flush(pageOf([ticket(2)]));
+    fixture.detectChanges();
+
+    expect(root.textContent).not.toContain('Ticket 1');
+    expect(root.querySelector('mark')?.textContent).toBe('Ticket 2');
+  });
+
+  it('says that nothing matches when a search finds nothing', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1)]));
+    const input = root.querySelector('input[type="search"]') as HTMLInputElement;
+    input.value = 'zzz';
+    input.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 350));
+    tickets(http, { q: 'zzz' }).flush(pageOf([]));
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain('No tickets match your search and filters.');
+  });
+
+  it('shows no pagination for a few tickets', async () => {
+    const { root } = await setup('USER', pageOf([ticket(1)]));
+    expect(root.querySelector('nav.pagination')).toBeNull();
+  });
+
+  it('pages through the tickets with Previous and Next', async () => {
+    const many = Array.from({ length: 10 }, (_, i) => ticket(i + 1));
+    const { fixture, http, root } = await setup('USER', pageOf(many, { totalItems: 23, totalPages: 3 }));
+    expect(root.querySelector('nav.pagination')?.textContent).toContain('Showing 1–10 of 23');
+    expect(root.querySelector('nav.pagination')?.textContent).toContain('Page 1 of 3');
+    expect(buttonWithText(root, '← Previous').disabled).toBe(true);
+
+    buttonWithText(root, 'Next →').click();
+    tickets(http, { page: '1' }).flush(pageOf([ticket(11)], { page: 1, totalItems: 23, totalPages: 3 }));
+    fixture.detectChanges();
+
+    expect(root.querySelector('nav.pagination')?.textContent).toContain('Showing 11–20 of 23');
+    expect(root.querySelector('nav.pagination')?.textContent).toContain('Page 2 of 3');
+    expect(buttonWithText(root, '← Previous').disabled).toBe(false);
+  });
+
+  it('goes back to the first page when a filter changes, and can change the page size', async () => {
+    const many = Array.from({ length: 10 }, (_, i) => ticket(i + 1));
+    const { fixture, http, root } = await setup('USER', pageOf(many, { totalItems: 23, totalPages: 3 }));
+
+    buttonWithText(root, 'Next →').click();
+    tickets(http, { page: '1' }).flush(pageOf(many, { page: 1, totalItems: 23, totalPages: 3 }));
+    fixture.detectChanges();
+
+    const sizeSelect = root.querySelector('nav.pagination select') as HTMLSelectElement;
+    sizeSelect.value = '25';
+    sizeSelect.dispatchEvent(new Event('change'));
+    const req = http.expectOne((r) => r.url === `${API_URL}/tickets` && r.params.get('size') === '25');
+    expect(req.request.params.has('page')).toBe(false); // back on page 0
+    req.flush(pageOf(many, { size: 25, totalItems: 23, totalPages: 1 }));
+  });
+
+  it('opens the create form in a panel on the same page, and closes it with Cancel', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1)]));
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+
+    buttonWithText(root, '+ Create ticket').click();
+    fixture.detectChanges();
+    http.match(`${API_URL}/categories`).forEach((r) => r.flush([{ id: 1, name: 'Technical' }]));
+
+    const dialog = root.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain('Create ticket');
+    expect(root.querySelector('table')).not.toBeNull(); // the list is still there behind it
+
+    buttonWithText(dialog, 'Cancel').click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('closes the panel after creating, confirms it, and shows the new ticket in the list', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1)]));
+    buttonWithText(root, '+ Create ticket').click();
+    fixture.detectChanges();
+    http.match(`${API_URL}/categories`).forEach((r) => r.flush([{ id: 1, name: 'Technical' }]));
+    fixture.detectChanges();
+
+    const dialog = root.querySelector('[role="dialog"]') as HTMLElement;
+    const input = dialog.querySelector('input') as HTMLInputElement;
+    input.value = 'Printer is broken';
+    input.dispatchEvent(new Event('input'));
+    const select = dialog.querySelector('select') as HTMLSelectElement;
+    select.selectedIndex = 1;
+    select.dispatchEvent(new Event('change'));
+    const textarea = dialog.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.value = 'It does not print anything';
+    textarea.dispatchEvent(new Event('input'));
+    (dialog.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+    http.expectOne({ method: 'POST', url: `${API_URL}/tickets` }).flush(ticket(7, { title: 'Printer is broken' }));
+    tickets(http).flush(pageOf([ticket(7, { title: 'Printer is broken' }), ticket(1)])); // the list is refreshed
+    fixture.detectChanges();
+
+    expect(root.querySelector('[role="dialog"]')).toBeNull(); // no page change, the panel just closes
+    expect(root.querySelector('.alert.success')?.textContent).toContain('Printer is broken');
+    expect(root.querySelector('.alert.success a')?.getAttribute('href')).toBe('/tickets/7');
+    expect(root.textContent).toContain('Printer is broken');
+  });
+
+  it('has no create button for an admin', async () => {
+    const { root } = await setup('ADMIN', pageOf([ticket(1)]));
+    expect(buttonWithText(root, '+ Create ticket')).toBeUndefined();
+  });
+
+  it('offers to create the first ticket from the empty list', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([]));
+    buttonWithText(root, 'Create your first ticket').click();
+    fixture.detectChanges();
+    http.match(`${API_URL}/categories`);
+    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
   });
 });

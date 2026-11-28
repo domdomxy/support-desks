@@ -26,12 +26,24 @@
 
   <div class="ticket-layout">
     <div class="ticket-main">
+      <div class="ticket-search">
+        <label class="sr-only" for="ticket-search">Search in this ticket</label>
+        <input
+          id="ticket-search"
+          type="search"
+          autocomplete="off"
+          placeholder="Search in this ticket: description and messages"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+
       <section class="card">
         <h2>Description</h2>
-        <p class="description">{{ d.ticket.description }}</p>
+        <p class="description">@for (s of highlight(d.ticket.description, search()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
       </section>
 
-      <app-ticket-messages [ticketId]="d.ticket.id" [closed]="d.ticket.status === 'CLOSED'" />
+      <app-ticket-messages [ticketId]="d.ticket.id" [closed]="d.ticket.status === 'CLOSED'" [query]="search()" />
     </div>
 
     <aside class="ticket-side">

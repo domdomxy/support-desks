@@ -9,9 +9,7 @@
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
         {{ user.role === 'ADMIN' ? 'All tickets' : 'My tickets' }}
       </a>
-      @if (user.role === 'USER') {
-        <a routerLink="/new" routerLinkActive="active">New ticket</a>
-      } @else {
+      @if (user.role === 'ADMIN') {
         <a routerLink="/categories" routerLinkActive="active">Categories</a>
       }
     </nav>

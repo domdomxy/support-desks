@@ -1,8 +1,9 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { CategoryService } from '../../core/category.service';
+import { highlight, matcher } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
 import { Category } from '../../core/ticket.model';
 
@@ -16,6 +17,12 @@ export class CategoryManager implements OnInit {
   private readonly api = inject(CategoryService);
 
   protected readonly categories = signal<Category[]>([]);
+  protected readonly search = signal('');
+  protected readonly highlight = highlight;
+  protected readonly visible = computed(() => {
+    const matches = matcher(this.search());
+    return this.categories().filter((c) => matches(c.name));
+  });
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);

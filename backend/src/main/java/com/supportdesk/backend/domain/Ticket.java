@@ -57,6 +57,10 @@ public class Ticket {
     @Column(nullable = false)
     private boolean archivedByOwner;
 
+    /** An admin moved the ticket to the admins' archive. Hides it from the admins' default list only. */
+    @Column(nullable = false)
+    private boolean archivedByAdmin;
+
     /** The owner deleted the ticket from their side. Admins keep it for their records. */
     @Column(nullable = false)
     private boolean deletedByOwner;
@@ -107,6 +111,9 @@ public class Ticket {
 
     public boolean isArchivedByOwner() { return archivedByOwner; }
     public void setArchivedByOwner(boolean archivedByOwner) { this.archivedByOwner = archivedByOwner; }
+
+    public boolean isArchivedByAdmin() { return archivedByAdmin; }
+    public void setArchivedByAdmin(boolean archivedByAdmin) { this.archivedByAdmin = archivedByAdmin; }
 
     public boolean isDeletedByOwner() { return deletedByOwner; }
     public void setDeletedByOwner(boolean deletedByOwner) { this.deletedByOwner = deletedByOwner; }

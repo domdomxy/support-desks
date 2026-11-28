@@ -22,7 +22,7 @@ const ticket: Ticket = {
   requesterEmail: 'amira@example.com',
   priority: 'MEDIUM',
   status: 'NEW',
-  archivedByOwner: false,
+  archivedByOwner: false, archivedByAdmin: false,
   deletedByOwner: false,
   createdAt: '2026-11-28T10:00:00Z',
   updatedAt: '2026-11-28T10:00:00Z',

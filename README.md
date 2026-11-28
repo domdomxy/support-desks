@@ -43,7 +43,8 @@ NEW -> IN_PROGRESS -> RESOLVED -> CLOSED
 | List tickets | Only their own | All tickets, from all users |
 | Open a ticket | Only their own (others return 404) | Any ticket |
 | Change status | No (403) | Yes |
-| Archive or delete a ticket | Their own, from their side only | No (403) |
+| Archive a ticket | Their own, from their side only | Any ticket, into the admins' archive |
+| Delete a ticket | Their own, from their side only | No (403) |
 | Add, rename, delete categories | No (403) | Yes |
 | Read and write messages on a ticket | Only on their own tickets | On any ticket |
 
@@ -55,11 +56,29 @@ Admins manage the list on the **Categories** page (add, rename, delete). Users p
 everyone can filter the ticket list by category. A few common categories are created at startup. Deleting a category keeps
 its tickets: they show as "Uncategorized". Names are unique, ignoring case.
 
-### Archive and delete (user side)
+### Creating a ticket
+
+Users create a ticket without leaving the ticket list: the **+ Create ticket** button opens a panel that slides in from
+the right. It closes with Cancel, the ✕ button or Escape (a click on the dimmed page does not close it, so a half-written
+ticket is not lost by accident). After creating, the panel closes, the list refreshes and a confirmation with a link to the
+new ticket appears. There is no separate page for it.
+
+### Archive and delete
 
 On the ticket list, each row opens to show the ticket's description. A user can **archive** a ticket (it moves to the
 *Archived* view and can be brought back) or **delete** it (after a confirmation). Both only change the user's own view:
 admins still see the ticket, marked "Archived by requester" or "Deleted by requester", and the action is added to its history.
+
+Admins can **archive** any ticket too, from the same expanded row. The admins' archive is separate from the users':
+archiving a ticket as an admin does not hide it from its owner, and the other way round. Admins cannot delete tickets,
+and an admin's archiving shows only in the history that admins see.
+
+### Search and pages
+
+The ticket list has a search box (title, description, requester and category; `#12` finds ticket 12) that applies after
+a short pause in typing, and shows 10, 25 or 50 tickets per page. Search and pages are done by the API, so a search covers
+every page. On a ticket's own page, the search box marks the matches in its description and shows only the messages of the
+conversation that contain the search. The Categories page has a search box too.
 A deleted ticket can no longer be opened by its owner, and the owner is no longer notified about it.
 
 ### Messages
@@ -111,8 +130,8 @@ These are development values. Before any real use, set the environment variables
 | PATCH | `/api/categories/{id}` | Admin | Rename a category, body `{"name":"..."}` |
 | DELETE | `/api/categories/{id}` | Admin | Delete a category (its tickets become uncategorized) |
 | POST | `/api/tickets` | User | Create a ticket with a title, description and `categoryId` (priority and status are set by the API) |
-| GET | `/api/tickets?status=&priority=&categoryId=&archived=` | Signed in | List tickets, newest first (own tickets, or all for admin). `archived=true` shows a user's archive |
-| PATCH | `/api/tickets/{id}/archive` | User (owner) | Archive or unarchive, body `{"archived":true}` |
+| GET | `/api/tickets?status=&priority=&categoryId=&archived=&q=&page=&size=` | Signed in | One page of tickets, newest first (own tickets, or all for admin): `{items, page, size, totalItems, totalPages}`. `archived=true` shows the caller's own archive, `q` searches, `page` starts at 0, `size` is at most 100 |
+| PATCH | `/api/tickets/{id}/archive` | User (owner) or admin | Move the ticket to the caller's archive or back, body `{"archived":true}` |
 | DELETE | `/api/tickets/{id}` | User (owner) | Delete the ticket from the owner's side (admins keep it) |
 | GET | `/api/tickets/{id}` | Signed in | Ticket, history and allowed next statuses |
 | PATCH | `/api/tickets/{id}/status` | Admin | Change status, body `{"status":"IN_PROGRESS"}` |

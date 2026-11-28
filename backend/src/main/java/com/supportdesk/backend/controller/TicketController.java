@@ -8,6 +8,7 @@ import com.supportdesk.backend.dto.ArchiveRequest;
 import com.supportdesk.backend.dto.CreateMessageRequest;
 import com.supportdesk.backend.dto.CreateTicketRequest;
 import com.supportdesk.backend.dto.TicketDetails;
+import com.supportdesk.backend.dto.TicketPage;
 import com.supportdesk.backend.dto.UpdateStatusRequest;
 import com.supportdesk.backend.security.AuthUser;
 import com.supportdesk.backend.service.TicketService;
@@ -45,12 +46,15 @@ public class TicketController {
     }
 
     @GetMapping
-    public List<Ticket> list(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
-                             @RequestParam(required = false) Status status,
-                             @RequestParam(required = false) Priority priority,
-                             @RequestParam(required = false) Long categoryId,
-                             @RequestParam(defaultValue = "false") boolean archived) {
-        return service.list(caller, status, priority, categoryId, archived);
+    public TicketPage list(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                           @RequestParam(required = false) Status status,
+                           @RequestParam(required = false) Priority priority,
+                           @RequestParam(required = false) Long categoryId,
+                           @RequestParam(defaultValue = "false") boolean archived,
+                           @RequestParam(name = "q", required = false) String search,
+                           @RequestParam(defaultValue = "0") int page,
+                           @RequestParam(defaultValue = "10") int size) {
+        return service.list(caller, status, priority, categoryId, archived, search, page, size);
     }
 
     @GetMapping("/{id}")

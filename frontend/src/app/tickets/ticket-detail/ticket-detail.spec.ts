@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { API_URL } from '../../core/config';
@@ -12,7 +13,7 @@ function details(status: Status): TicketDetails {
     ticket: {
       id: 14, ownerId: 5, title: 'Database is down', description: 'Timeouts everywhere',
       category: { id: 1, name: 'Technical' }, requesterName: 'Amira', requesterEmail: 'amira@example.com',
-      priority: 'CRITICAL', status, archivedByOwner: false, deletedByOwner: false, createdAt: now, updatedAt: now,
+      priority: 'CRITICAL', status, archivedByOwner: false, archivedByAdmin: false, deletedByOwner: false, createdAt: now, updatedAt: now,
     },
     history: [],
     allowedTransitions: [],
@@ -69,5 +70,17 @@ describe('TicketDetail status track', () => {
   it('shows the ticket number', async () => {
     const root = await setup('NEW');
     expect(root.querySelector('.ticket-id')?.textContent).toContain('#14');
+  });
+
+  it('searches inside the ticket: marks the description and filters the conversation', async () => {
+    const root = await setup('NEW');
+    const input = root.querySelector('#ticket-search') as HTMLInputElement;
+    input.value = 'timeouts';
+    input.dispatchEvent(new Event('input'));
+    TestBed.inject(ApplicationRef).tick();
+
+    expect(root.querySelector('.description mark')?.textContent).toBe('Timeouts');
+    expect(root.querySelector('.search-status')?.textContent).toContain('matching “timeouts”');
+    TestBed.inject(HttpTestingController).match(() => true);
   });
 });

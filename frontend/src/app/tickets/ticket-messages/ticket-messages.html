@@ -3,6 +3,12 @@
     <h2>Conversation</h2>
   }
 
+  @if (searching()) {
+    <p class="muted search-status" role="status">
+      Showing {{ visible().length }} of {{ messages().length }} messages matching “{{ query().trim() }}”
+    </p>
+  }
+
   @if (error()) {
     <div class="alert error" role="alert">{{ error() }}</div>
   }
@@ -16,20 +22,22 @@
           No messages yet. Write to support if you want to add details or ask a question.
         }
       </p>
+    } @else if (visible().length === 0) {
+      <p class="muted">No messages match “{{ query().trim() }}”.</p>
     }
 
-    @for (m of messages(); track m.id) {
+    @for (m of visible(); track m.id) {
       <article [class]="'message ' + (m.authorId === me()?.id ? 'mine' : 'theirs')">
         <span class="avatar sm" aria-hidden="true">{{ m.authorName.charAt(0) }}</span>
         <div class="bubble">
           <header>
-            <strong>{{ m.authorName }}</strong>
+            <strong>@for (s of highlight(m.authorName, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</strong>
             @if (m.authorRole === 'ADMIN') {
               <span class="role">admin</span>
             }
             <span class="muted">{{ m.createdAt | date: 'dd MMM, HH:mm' }}</span>
           </header>
-          <p>{{ m.body }}</p>
+          <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
         </div>
       </article>
     }

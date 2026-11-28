@@ -25,10 +25,21 @@ export interface Ticket {
   status: Status;
   /** The owner moved it to their archive. */
   archivedByOwner: boolean;
+  /** An admin moved it to the admins' archive (only matters to admins). */
+  archivedByAdmin: boolean;
   /** The owner deleted it from their side (only admins still see it). */
   deletedByOwner: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** One page of the ticket list. `page` starts at 0. */
+export interface TicketPage {
+  items: Ticket[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
 }
 
 export interface TicketHistory {

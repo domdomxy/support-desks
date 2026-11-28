@@ -64,4 +64,35 @@ describe('TicketForm', () => {
       categoryId: 2,
     });
   });
+
+  it('tells its parent about the created ticket, without going to another page', () => {
+    const fixture = create();
+    const created: unknown[] = [];
+    fixture.componentInstance.created.subscribe((t) => created.push(t));
+    const root = fixture.nativeElement as HTMLElement;
+
+    type(root.querySelector('input') as HTMLInputElement, 'Printer is broken');
+    const select = root.querySelector('select') as HTMLSelectElement;
+    select.selectedIndex = Array.from(select.options).findIndex((o) => o.textContent?.trim() === 'Billing');
+    select.dispatchEvent(new Event('change'));
+    type(root.querySelector('textarea') as HTMLTextAreaElement, 'It does not print anything');
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+    TestBed.inject(HttpTestingController)
+      .expectOne(`${API_URL}/tickets`)
+      .flush({ id: 9, title: 'Printer is broken' });
+    expect(created).toEqual([{ id: 9, title: 'Printer is broken' }]);
+  });
+
+  it('tells its parent when the person cancels', () => {
+    const fixture = create();
+    let cancelled = 0;
+    fixture.componentInstance.cancelled.subscribe(() => cancelled++);
+
+    const cancel = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Cancel',
+    );
+    cancel?.click();
+    expect(cancelled).toBe(1);
+  });
 });

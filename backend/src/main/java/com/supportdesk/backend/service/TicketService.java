@@ -4,11 +4,13 @@ import com.supportdesk.backend.domain.NotificationType;
 import com.supportdesk.backend.domain.Priority;
 import com.supportdesk.backend.domain.Status;
 import com.supportdesk.backend.domain.Ticket;
+import com.supportdesk.backend.domain.TicketHistory;
 import com.supportdesk.backend.domain.TicketMessage;
 import com.supportdesk.backend.domain.User;
 import com.supportdesk.backend.dto.CreateMessageRequest;
 import com.supportdesk.backend.dto.CreateTicketRequest;
 import com.supportdesk.backend.dto.TicketDetails;
+import com.supportdesk.backend.dto.TicketPage;
 import com.supportdesk.backend.exception.ConflictException;
 import com.supportdesk.backend.exception.ForbiddenException;
 import com.supportdesk.backend.exception.NotFoundException;
@@ -24,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Business rules and access control for tickets:
@@ -35,6 +38,8 @@ public class TicketService {
 
     private static final Sort NEWEST_FIRST =
             Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
+
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
@@ -89,29 +94,64 @@ public class TicketService {
         return saved;
     }
 
+    /**
+     * One page of the tickets the caller may see, newest first.
+     * Admins see every ticket; users see their own tickets that they have not deleted.
+     * Both have an active list and an archive (archived = true): an admin's archive and a user's archive are
+     * separate, so archiving a ticket as an admin does not hide it from its owner, and the other way round.
+     * {@code search} looks in the title, description, requester and category (case-insensitive).
+     */
     @Transactional(readOnly = true)
-    public List<Ticket> list(AuthUser caller, Status status, Priority priority, Long categoryId, boolean archived) {
-        // Admins see everything. Users see their own tickets that they have not deleted,
-        // either the active ones or (archived = true) the ones they put in the archive.
+    public TicketPage list(AuthUser caller, Status status, Priority priority, Long categoryId, boolean archived,
+                           String search, int page, int size) {
         List<Ticket> visible = caller.isAdmin()
-                ? tickets.findAll(NEWEST_FIRST)
+                ? tickets.findAll(NEWEST_FIRST).stream()
+                        .filter(t -> t.isArchivedByAdmin() == archived)
+                        .toList()
                 : tickets.findByOwnerId(caller.id(), NEWEST_FIRST).stream()
                         .filter(t -> !t.isDeletedByOwner())
                         .filter(t -> t.isArchivedByOwner() == archived)
                         .toList();
-        return visible.stream()
+
+        String needle = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+        List<Ticket> matching = visible.stream()
                 .filter(t -> status == null || t.getStatus() == status)
                 .filter(t -> priority == null || t.getPriority() == priority)
                 .filter(t -> categoryId == null
                         || (t.getCategory() != null && t.getCategory().getId().equals(categoryId)))
+                .filter(t -> needle.isEmpty() || matches(t, needle))
                 .toList();
+
+        int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        int totalPages = (int) Math.ceil(matching.size() / (double) pageSize);
+        int current = totalPages == 0 ? 0 : Math.min(Math.max(page, 0), totalPages - 1);
+        int from = current * pageSize;
+        int to = Math.min(from + pageSize, matching.size());
+        return new TicketPage(List.copyOf(matching.subList(from, to)), current, pageSize, matching.size(), totalPages);
+    }
+
+    private static boolean matches(Ticket ticket, String needle) {
+        return contains(ticket.getTitle(), needle)
+                || contains(ticket.getDescription(), needle)
+                || contains(ticket.getRequesterName(), needle)
+                || contains(ticket.getRequesterEmail(), needle)
+                || (ticket.getCategory() != null && contains(ticket.getCategory().getName(), needle))
+                || needle.equals("#" + ticket.getId()); // "#12" finds ticket 12
+    }
+
+    private static boolean contains(String text, String needle) {
+        return text != null && text.toLowerCase(Locale.ROOT).contains(needle);
     }
 
     @Transactional(readOnly = true)
     public TicketDetails details(AuthUser caller, Long id) {
         Ticket ticket = findVisible(caller, id);
         List<Status> allowed = caller.isAdmin() ? workflow.allowedFrom(ticket.getStatus()) : List.of();
-        return new TicketDetails(ticket, audit.historyOf(id), allowed);
+        // an admin's own archiving is housekeeping: only admins see it in the history
+        List<TicketHistory> history = audit.historyOf(id).stream()
+                .filter(h -> caller.isAdmin() || !h.getAction().startsWith("ADMIN_"))
+                .toList();
+        return new TicketDetails(ticket, history, allowed);
     }
 
     @Transactional
@@ -133,17 +173,32 @@ public class TicketService {
         return saved;
     }
 
-    /** Owner only: moves the ticket to the archive (or back). Nothing else about the ticket changes. */
+    /**
+     * Moves a ticket to the caller's own archive (or back). A user archives their own ticket and an admin
+     * archives any ticket; the two archives are independent and nothing else about the ticket changes.
+     */
     @Transactional
     public Ticket archive(AuthUser caller, Long id, boolean archived) {
-        Ticket ticket = findOwned(caller, id, "archive");
-        if (ticket.isArchivedByOwner() == archived) {
+        Ticket ticket = findVisible(caller, id);
+        boolean admin = caller.isAdmin();
+        boolean current = admin ? ticket.isArchivedByAdmin() : ticket.isArchivedByOwner();
+        if (current == archived) {
             return ticket;
         }
-        ticket.setArchivedByOwner(archived);
+        if (admin) {
+            ticket.setArchivedByAdmin(archived);
+        } else {
+            ticket.setArchivedByOwner(archived);
+        }
         Ticket saved = tickets.save(ticket);
-        audit.record(id, archived ? "ARCHIVED" : "UNARCHIVED",
-                archived ? "Moved to the archive by the requester" : "Brought back from the archive by the requester");
+        if (admin) {
+            audit.record(id, archived ? "ADMIN_ARCHIVED" : "ADMIN_UNARCHIVED",
+                    archived ? "Moved to the admins' archive" : "Brought back from the admins' archive");
+        } else {
+            audit.record(id, archived ? "ARCHIVED" : "UNARCHIVED",
+                    archived ? "Moved to the archive by the requester"
+                             : "Brought back from the archive by the requester");
+        }
         return saved;
     }
 

@@ -2,24 +2,43 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from './config';
-import { CreateTicketRequest, Priority, Status, Ticket, TicketDetails, TicketMessage } from './ticket.model';
+import {
+  CreateTicketRequest,
+  Priority,
+  Status,
+  Ticket,
+  TicketDetails,
+  TicketMessage,
+  TicketPage,
+} from './ticket.model';
+
+/** What the ticket list can be asked for. Everything is optional. */
+export interface TicketQuery {
+  status?: Status | '';
+  priority?: Priority | '';
+  categoryId?: number | '';
+  /** The caller's own archive instead of the active list. */
+  archived?: boolean;
+  search?: string;
+  /** Starts at 0. */
+  page?: number;
+  size?: number;
+}
 
 @Injectable({ providedIn: 'root' })
 export class TicketService {
   private readonly http = inject(HttpClient);
 
-  list(
-    status: Status | '' = '',
-    priority: Priority | '' = '',
-    categoryId: number | '' = '',
-    archived = false,
-  ): Observable<Ticket[]> {
+  list(query: TicketQuery = {}): Observable<TicketPage> {
     let params = new HttpParams();
-    if (status) params = params.set('status', status);
-    if (priority) params = params.set('priority', priority);
-    if (categoryId !== '') params = params.set('categoryId', categoryId);
-    if (archived) params = params.set('archived', true);
-    return this.http.get<Ticket[]>(`${API_URL}/tickets`, { params });
+    if (query.status) params = params.set('status', query.status);
+    if (query.priority) params = params.set('priority', query.priority);
+    if (query.categoryId !== undefined && query.categoryId !== '') params = params.set('categoryId', query.categoryId);
+    if (query.archived) params = params.set('archived', true);
+    if (query.search?.trim()) params = params.set('q', query.search.trim());
+    if (query.page) params = params.set('page', query.page);
+    if (query.size) params = params.set('size', query.size);
+    return this.http.get<TicketPage>(`${API_URL}/tickets`, { params });
   }
 
   get(id: number): Observable<TicketDetails> {
@@ -30,7 +49,7 @@ export class TicketService {
     return this.http.post<Ticket>(`${API_URL}/tickets`, request);
   }
 
-  /** Users only: moves their ticket to the archive (true) or back (false). */
+  /** Moves a ticket to the caller's own archive (true) or back (false). Users archive their own tickets, admins any. */
   archive(id: number, archived: boolean): Observable<Ticket> {
     return this.http.patch<Ticket>(`${API_URL}/tickets/${id}/archive`, { archived });
   }

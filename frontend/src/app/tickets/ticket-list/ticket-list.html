@@ -1,16 +1,32 @@
 <div class="page-head">
   <div>
-    <h1>{{ isAdmin() ? 'All tickets' : archivedView() ? 'Archived tickets' : 'My tickets' }}</h1>
+    <h1>{{ archivedView() ? 'Archived tickets' : isAdmin() ? 'All tickets' : 'My tickets' }}</h1>
     @if (!loading() && !error()) {
-      <p class="muted">{{ tickets().length }} {{ tickets().length === 1 ? 'ticket' : 'tickets' }}</p>
+      <p class="muted">{{ totalItems() }} {{ totalItems() === 1 ? 'ticket' : 'tickets' }}</p>
     }
   </div>
   @if (!isAdmin()) {
-    <a routerLink="/new" class="btn primary">+ Create ticket</a>
+    <button type="button" class="btn primary" (click)="openCreate()">+ Create ticket</button>
   }
 </div>
 
+@if (justCreated(); as created) {
+  <div class="alert success" role="status">
+    <span>Ticket “{{ created.title }}” created. <a [routerLink]="['/tickets', created.id]">View ticket</a></span>
+    <button type="button" class="btn sm" (click)="justCreated.set(null)">Dismiss</button>
+  </div>
+}
+
 <div class="toolbar">
+  <label class="search-field">
+    Search
+    <input
+      type="search"
+      autocomplete="off"
+      [placeholder]="isAdmin() ? 'Title, description, requester or category' : 'Title, description or category'"
+      (input)="onSearch($any($event.target).value)"
+    />
+  </label>
   <label>
     Status
     <select (change)="setStatus($any($event.target).value)">
@@ -39,12 +55,10 @@
     </select>
   </label>
 
-  @if (!isAdmin()) {
-    <div class="segmented" role="group" aria-label="Which tickets to show">
-      <button type="button" [attr.aria-pressed]="!archivedView()" (click)="showArchived(false)">Active</button>
-      <button type="button" [attr.aria-pressed]="archivedView()" (click)="showArchived(true)">Archived</button>
-    </div>
-  }
+  <div class="segmented" role="group" aria-label="Which tickets to show">
+    <button type="button" [attr.aria-pressed]="!archivedView()" (click)="showArchived(false)">Active</button>
+    <button type="button" [attr.aria-pressed]="archivedView()" (click)="showArchived(true)">Archived</button>
+  </div>
 </div>
 
 @if (error()) {
@@ -63,15 +77,21 @@
 } @else if (!error() && tickets().length === 0) {
   <div class="empty">
     <span class="empty-icon" aria-hidden="true">✓</span>
-    @if (isAdmin()) {
+    @if (filtered()) {
       <p class="empty-title">Nothing to show</p>
-      <p class="muted">No tickets match these filters.</p>
+      <p class="muted">No tickets match your search and filters.</p>
+    } @else if (isAdmin()) {
+      <p class="empty-title">{{ archivedView() ? 'Nothing in the archive' : 'No tickets yet' }}</p>
+      <p class="muted">
+        {{ archivedView() ? 'Tickets you archive are kept here, out of your way.' : 'Tickets created by users show up here.' }}
+      </p>
     } @else if (archivedView()) {
       <p class="empty-title">Nothing in the archive</p>
       <p class="muted">Tickets you archive are kept here, out of your way.</p>
     } @else {
       <p class="empty-title">No tickets yet</p>
-      <p class="muted">When something goes wrong, tell support about it. <a routerLink="/new">Create your first ticket.</a></p>
+      <p class="muted">When something goes wrong, tell support about it.</p>
+      <button type="button" class="btn primary" (click)="openCreate()">Create your first ticket</button>
     }
   </div>
 } @else if (tickets().length > 0) {
@@ -110,7 +130,7 @@
             </td>
             <td><span [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
             <td class="title-cell">
-              <a [routerLink]="['/tickets', t.id]">{{ t.title }}</a>
+              <a [routerLink]="['/tickets', t.id]">@for (s of highlight(t.title, searchTerm()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</a>
               <span class="chip show-sm">{{ categoryLabel(t.category) }}</span>
               @if (isAdmin() && t.deletedByOwner) {
                 <span class="chip warn">Deleted by requester</span>
@@ -135,22 +155,22 @@
               <td colspan="8">
                 <div class="detail-body">
                   <h3>Description</h3>
-                  <p class="description">{{ t.description }}</p>
+                  <p class="description">@for (s of highlight(t.description, searchTerm()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
 
                   <div class="detail-actions">
                     <a [routerLink]="['/tickets', t.id]" class="btn sm">Open ticket</a>
 
-                    @if (!isAdmin()) {
-                      @if (deletingId() === t.id) {
-                        <span class="confirm-text">Delete this ticket? It disappears from your list.</span>
-                        <button type="button" class="btn sm danger" [disabled]="busyId() !== null" (click)="confirmDelete(t)">
-                          Yes, delete
-                        </button>
-                        <button type="button" class="btn sm" (click)="cancelDelete()">Cancel</button>
-                      } @else {
-                        <button type="button" class="btn sm" [disabled]="busyId() !== null" (click)="archive(t)">
-                          {{ t.archivedByOwner ? 'Unarchive' : 'Archive' }}
-                        </button>
+                    @if (deletingId() === t.id) {
+                      <span class="confirm-text">Delete this ticket? It disappears from your list.</span>
+                      <button type="button" class="btn sm danger" [disabled]="busyId() !== null" (click)="confirmDelete(t)">
+                        Yes, delete
+                      </button>
+                      <button type="button" class="btn sm" (click)="cancelDelete()">Cancel</button>
+                    } @else {
+                      <button type="button" class="btn sm" [disabled]="busyId() !== null" (click)="archive(t)">
+                        {{ isArchived(t) ? 'Unarchive' : 'Archive' }}
+                      </button>
+                      @if (!isAdmin()) {
                         <button type="button" class="btn sm" [disabled]="busyId() !== null" (click)="askDelete(t.id)">
                           Delete
                         </button>
@@ -165,4 +185,31 @@
       </tbody>
     </table>
   </div>
+
+  @if (showPager()) {
+    <nav class="pagination" aria-label="Pagination">
+      <p class="muted" role="status">Showing {{ firstShown() }}–{{ lastShown() }} of {{ totalItems() }}</p>
+      <div class="pager">
+        <button type="button" class="btn sm" [disabled]="page() === 0" (click)="goTo(page() - 1)">← Previous</button>
+        <span class="page-info">Page {{ page() + 1 }} of {{ totalPages() }}</span>
+        <button type="button" class="btn sm" [disabled]="page() >= totalPages() - 1" (click)="goTo(page() + 1)">
+          Next →
+        </button>
+      </div>
+      <label class="per-page">
+        Per page
+        <select (change)="setSize($any($event.target).value)">
+          @for (n of pageSizes; track n) {
+            <option [value]="n" [selected]="n === size()">{{ n }}</option>
+          }
+        </select>
+      </label>
+    </nav>
+  }
+}
+
+@if (creating()) {
+  <app-side-panel heading="Create ticket" (closed)="closeCreate()">
+    <app-ticket-form (created)="onCreated($event)" (cancelled)="closeCreate()" />
+  </app-side-panel>
 }

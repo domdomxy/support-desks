@@ -53,6 +53,16 @@ export interface TicketHistory {
   createdAt: string;
 }
 
+export interface TicketAttachment {
+  id: number;
+  ticketId: number;
+  messageId: number;
+  originalFilename: string;
+  contentType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
 export interface TicketMessage {
   id: number;
   ticketId: number;
@@ -63,6 +73,7 @@ export interface TicketMessage {
   /** Written by the system (when the ticket was created or closed), not by a person. */
   automated: boolean;
   createdAt: string;
+  attachments?: TicketAttachment[];
 }
 
 export interface TicketDetails {

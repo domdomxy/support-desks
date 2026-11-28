@@ -177,7 +177,10 @@
               <td class="hide-sm">{{ t.requesterName }}</td>
             }
             <td><span [class]="'status ' + t.status">{{ label(t.status) }}</span></td>
-            <td class="date hide-sm" [title]="t.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ t.createdAt | timeAgo }}</td>
+            <td class="date hide-sm">
+              {{ t.createdAt | date: 'dd MMM yyyy, HH:mm' }}
+              <span class="muted">({{ t.createdAt | timeAgo }})</span>
+            </td>
             <td class="chat-cell">
               <button type="button" class="btn sm" [attr.aria-label]="'Open chat for ' + t.title" (click)="dock.open(t)">
                 Chat

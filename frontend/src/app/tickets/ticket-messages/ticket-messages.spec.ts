@@ -143,4 +143,114 @@ describe('TicketMessages', () => {
     fixture.detectChanges();
     expect(textarea.style.height).toBe('');
   });
+
+  it('allows attaching files and sends them via the attachments endpoint', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush([]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const fileInput = root.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['hello'], 'screenshot.png', { type: 'image/png' });
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
+    fileInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.pending-attachments')?.textContent).toContain('screenshot.png');
+
+    (root.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    const post = http.expectOne({ method: 'POST', url: `${API_URL}/tickets/7/messages/attachments` });
+    expect(post.request.body instanceof FormData).toBe(true);
+    post.flush({
+      id: 2,
+      ticketId: 7,
+      authorId: 5,
+      authorName: 'Amira',
+      authorRole: 'USER',
+      body: '',
+      automated: false,
+      createdAt: '2026-11-28T10:07:00Z',
+      attachments: [
+        {
+          id: 10,
+          ticketId: 7,
+          messageId: 2,
+          originalFilename: 'screenshot.png',
+          contentType: 'image/png',
+          sizeBytes: 5,
+          createdAt: '2026-11-28T10:07:00Z',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const previewReq = http.expectOne(`${API_URL}/tickets/7/attachments/10`);
+    expect(previewReq.request.responseType).toBe('blob');
+    previewReq.flush(new Blob(['hello'], { type: 'image/png' }));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.pending-attachments')).toBeNull();
+    expect(root.querySelector('.media-single')).not.toBeNull();
+    expect(root.querySelector('.media-single .media-badge')?.textContent).toContain('Picture');
+  });
+
+  it('displays multiple picture or video attachments as an interactive stack', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush([
+      {
+        id: 5,
+        ticketId: 7,
+        authorId: 5,
+        authorName: 'Amira',
+        authorRole: 'USER',
+        body: 'Two clips',
+        automated: false,
+        createdAt: '2026-11-28T10:08:00Z',
+        attachments: [
+          {
+            id: 21,
+            ticketId: 7,
+            messageId: 5,
+            originalFilename: 'photo.png',
+            contentType: 'image/png',
+            sizeBytes: 120,
+            createdAt: '2026-11-28T10:08:00Z',
+          },
+          {
+            id: 22,
+            ticketId: 7,
+            messageId: 5,
+            originalFilename: 'demo.mp4',
+            contentType: 'video/mp4',
+            sizeBytes: 240,
+            createdAt: '2026-11-28T10:08:00Z',
+          },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    http.expectOne(`${API_URL}/tickets/7/attachments/21`).flush(new Blob(['img'], { type: 'image/png' }));
+    http.expectOne(`${API_URL}/tickets/7/attachments/22`).flush(new Blob(['vid'], { type: 'video/mp4' }));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const stack = root.querySelector('.media-stack') as HTMLElement;
+    expect(stack).not.toBeNull();
+    expect(stack.querySelectorAll('.stack-layer').length).toBe(2);
+    expect(stack.querySelector('.media-badge')?.textContent).toContain('Picture · 1 / 2');
+
+    (stack.querySelector('.stack-nav.next') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(stack.querySelector('.media-badge')?.textContent).toContain('Video · 2 / 2');
+    expect(stack.querySelector('video')).not.toBeNull();
+  });
 });

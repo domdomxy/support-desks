@@ -76,4 +76,19 @@ export class TicketService {
   sendMessage(ticketId: number, body: string): Observable<TicketMessage> {
     return this.http.post<TicketMessage>(`${API_URL}/tickets/${ticketId}/messages`, { body });
   }
+
+  sendMessageWithAttachments(ticketId: number, body: string, files: File[]): Observable<TicketMessage> {
+    const form = new FormData();
+    form.append('body', body);
+    for (const file of files) {
+      form.append('files', file, file.name);
+    }
+    return this.http.post<TicketMessage>(`${API_URL}/tickets/${ticketId}/messages/attachments`, form);
+  }
+
+  downloadAttachment(ticketId: number, attachmentId: number): Observable<Blob> {
+    return this.http.get(`${API_URL}/tickets/${ticketId}/attachments/${attachmentId}`, {
+      responseType: 'blob',
+    });
+  }
 }

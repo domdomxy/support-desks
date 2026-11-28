@@ -84,9 +84,13 @@ export class ConversationService {
     });
   }
 
-  /** Sends a message and puts it straight into the shared list, so every open view shows it. */
-  send(ticketId: number, body: string): Observable<TicketMessage> {
-    return this.api.sendMessage(ticketId, body).pipe(
+  /** Sends a message (with optional file attachments) and puts it straight into the shared list. */
+  send(ticketId: number, body: string, files: File[] = []): Observable<TicketMessage> {
+    const request$ =
+      files.length > 0
+        ? this.api.sendMessageWithAttachments(ticketId, body, files)
+        : this.api.sendMessage(ticketId, body);
+    return request$.pipe(
       tap((message) => {
         const channel = this.channels.get(ticketId);
         if (channel) channel.messages.update((list) => mergeById(list, [message]));

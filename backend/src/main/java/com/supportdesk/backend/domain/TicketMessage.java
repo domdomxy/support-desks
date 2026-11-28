@@ -9,9 +9,11 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * One message in the conversation between a ticket's owner and an admin.
@@ -50,6 +52,9 @@ public class TicketMessage {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
+    @Transient
+    private List<TicketAttachment> attachments = List.of();
 
     /** Real account ids start at 1, so this never belongs to anyone. */
     private static final long SYSTEM_AUTHOR_ID = 0L;
@@ -92,4 +97,8 @@ public class TicketMessage {
     public String getBody() { return body; }
     public boolean isAutomated() { return automated; }
     public Instant getCreatedAt() { return createdAt; }
+    public List<TicketAttachment> getAttachments() { return attachments; }
+    public void setAttachments(List<TicketAttachment> attachments) {
+        this.attachments = attachments == null ? List.of() : List.copyOf(attachments);
+    }
 }

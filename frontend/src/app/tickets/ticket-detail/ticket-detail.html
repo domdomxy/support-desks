@@ -64,7 +64,7 @@
           }
           <div>
             <dt>Created</dt>
-            <dd [title]="d.ticket.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ d.ticket.createdAt | timeAgo }}</dd>
+            <dd>{{ d.ticket.createdAt | date: 'dd MMM yyyy, HH:mm' }} <span class="muted">({{ d.ticket.createdAt | timeAgo }})</span></dd>
           </div>
           @if (d.ticket.status !== 'CLOSED') {
             <div>
@@ -114,7 +114,7 @@
         <ol class="history">
           @for (h of d.history; track h.id) {
             <li>
-              <span class="muted when" [title]="h.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ h.createdAt | timeAgo }}</span>
+              <span class="muted when">{{ h.createdAt | date: 'dd MMM yyyy, HH:mm:ss' }} · {{ h.createdAt | timeAgo }}</span>
               <span>{{ h.details }}</span>
             </li>
           }

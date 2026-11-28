@@ -1,11 +1,16 @@
 import { DatePipe } from '@angular/common';
-import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { Conversation, ConversationService } from '../../core/conversation.service';
 import { highlight, matcher } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
+import { TicketAttachment } from '../../core/ticket.model';
+import { TicketService } from '../../core/ticket.service';
 import { TimeAgoPipe } from '../../core/time-ago.pipe';
+
+const MAX_FILES = 5;
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 /**
  * The conversation between a ticket's owner and the admin.
@@ -19,10 +24,14 @@ import { TimeAgoPipe } from '../../core/time-ago.pipe';
 })
 export class TicketMessages {
   private readonly conversations = inject(ConversationService);
+  private readonly ticketApi = inject(TicketService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
   private readonly composerInput = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
   private readonly conversation = signal<Conversation | null>(null);
   private readonly sendError = signal<string | null>(null);
+  private readonly requestedMediaIds = new Set<number>();
+  private readonly createdObjectUrls: string[] = [];
 
   readonly ticketId = input.required<number>();
   readonly closed = input(false);
@@ -42,10 +51,18 @@ export class TicketMessages {
   });
   protected readonly error = computed(() => this.sendError() ?? this.conversation()?.error() ?? null);
   protected readonly sending = signal(false);
+  protected readonly pendingFiles = signal<File[]>([]);
+  protected readonly draftText = signal('');
+  protected readonly mediaUrls = signal<Record<number, string>>({});
+  protected readonly stackIndex = signal<Record<number, number>>({});
+  protected readonly lightbox = signal<{ attachment: TicketAttachment; url: string } | null>(null);
+  protected readonly canSend = computed(
+    () => !this.sending() && !this.draft.invalid && (this.draftText().trim().length > 0 || this.pendingFiles().length > 0),
+  );
 
   protected readonly draft = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, Validators.maxLength(2000)],
+    validators: [Validators.maxLength(2000)],
   });
 
   constructor() {
@@ -59,6 +76,16 @@ export class TicketMessages {
     // Keep the newest message in view whenever one arrives (from the poll or from either composer).
     effect(() => {
       if (this.messages().length > 0) this.scrollToEnd();
+    });
+
+    // Fetch authenticated blob URLs for inline picture/video previews.
+    effect(() => {
+      const list = this.messages();
+      untracked(() => this.preloadMedia(list));
+    });
+
+    this.destroyRef.onDestroy(() => {
+      for (const url of this.createdObjectUrls) URL.revokeObjectURL(url);
     });
   }
 
@@ -74,6 +101,135 @@ export class TicketMessages {
     this.send();
   }
 
+  protected onInput(): void {
+    this.draftText.set(this.draft.value);
+    this.resizeComposer();
+  }
+
+  protected onFilesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const selected = Array.from(input.files ?? []);
+    input.value = '';
+    if (selected.length === 0) return;
+
+    const current = this.pendingFiles();
+    if (current.length + selected.length > MAX_FILES) {
+      this.sendError.set(`You can attach up to ${MAX_FILES} files per message.`);
+      return;
+    }
+    const oversized = selected.find((f) => f.size > MAX_FILE_BYTES);
+    if (oversized) {
+      this.sendError.set(`"${oversized.name}" exceeds the 5 MB limit.`);
+      return;
+    }
+    const empty = selected.find((f) => f.size === 0);
+    if (empty) {
+      this.sendError.set(`"${empty.name}" is empty and cannot be attached.`);
+      return;
+    }
+
+    this.sendError.set(null);
+    this.pendingFiles.set([...current, ...selected]);
+  }
+
+  protected removePendingFile(index: number): void {
+    this.pendingFiles.update((files) => files.filter((_, i) => i !== index));
+  }
+
+  protected formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  protected isImage(attachment: TicketAttachment): boolean {
+    return attachment.contentType.toLowerCase().startsWith('image/');
+  }
+
+  protected isVideo(attachment: TicketAttachment): boolean {
+    return attachment.contentType.toLowerCase().startsWith('video/');
+  }
+
+  protected isMedia(attachment: TicketAttachment): boolean {
+    return this.isImage(attachment) || this.isVideo(attachment);
+  }
+
+  protected mediaAttachments(attachments?: TicketAttachment[]): TicketAttachment[] {
+    return (attachments ?? []).filter((a) => this.isMedia(a));
+  }
+
+  protected fileAttachments(attachments?: TicketAttachment[]): TicketAttachment[] {
+    return (attachments ?? []).filter((a) => !this.isMedia(a));
+  }
+
+  protected activeMediaIndex(messageId: number, length: number): number {
+    if (length <= 0) return 0;
+    return (this.stackIndex()[messageId] ?? 0) % length;
+  }
+
+  protected stepStack(messageId: number, delta: number, length: number, event: Event): void {
+    event.stopPropagation();
+    if (length <= 1) return;
+    const current = this.activeMediaIndex(messageId, length);
+    const next = (current + delta + length) % length;
+    this.stackIndex.update((map) => ({ ...map, [messageId]: next }));
+  }
+
+  protected setStackIndex(messageId: number, index: number, event: Event): void {
+    event.stopPropagation();
+    this.stackIndex.update((map) => ({ ...map, [messageId]: index }));
+  }
+
+  protected openLightbox(attachment: TicketAttachment): void {
+    const url = this.mediaUrls()[attachment.id];
+    if (!url || !this.isImage(attachment)) return;
+    this.lightbox.set({ attachment, url });
+  }
+
+  protected closeLightbox(): void {
+    this.lightbox.set(null);
+  }
+
+  protected downloadAttachment(ticketId: number, attachment: TicketAttachment, event?: Event): void {
+    event?.stopPropagation();
+    const cachedUrl = this.mediaUrls()[attachment.id];
+    if (cachedUrl) {
+      const link = document.createElement('a');
+      link.href = cachedUrl;
+      link.download = attachment.originalFilename;
+      link.click();
+      return;
+    }
+    this.ticketApi.downloadAttachment(ticketId, attachment.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = attachment.originalFilename;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => this.sendError.set(errorMessage(err)),
+    });
+  }
+
+  private preloadMedia(list: { ticketId: number; attachments?: TicketAttachment[] }[]): void {
+    for (const msg of list) {
+      for (const a of msg.attachments ?? []) {
+        if (!this.isMedia(a) || this.requestedMediaIds.has(a.id)) continue;
+        this.requestedMediaIds.add(a.id);
+        this.ticketApi.downloadAttachment(msg.ticketId, a.id).subscribe({
+          next: (blob) => {
+            const url = URL.createObjectURL(blob);
+            this.createdObjectUrls.push(url);
+            this.mediaUrls.update((map) => ({ ...map, [a.id]: url }));
+          },
+          error: () => undefined,
+        });
+      }
+    }
+  }
+
   protected resizeComposer(): void {
     const el = this.composerInput()?.nativeElement;
     if (!el) return;
@@ -86,12 +242,15 @@ export class TicketMessages {
 
   protected send(): void {
     const body = this.draft.value.trim();
-    if (!body || this.draft.invalid || this.sending()) return;
+    const files = this.pendingFiles();
+    if ((!body && files.length === 0) || this.draft.invalid || this.sending()) return;
 
     this.sending.set(true);
-    this.conversations.send(this.ticketId(), body).subscribe({
+    this.conversations.send(this.ticketId(), body, files).subscribe({
       next: () => {
         this.draft.reset();
+        this.draftText.set('');
+        this.pendingFiles.set([]);
         this.resetComposerSize();
         this.sendError.set(null);
         this.sending.set(false);

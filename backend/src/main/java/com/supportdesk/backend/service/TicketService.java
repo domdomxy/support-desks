@@ -4,6 +4,7 @@ import com.supportdesk.backend.domain.NotificationType;
 import com.supportdesk.backend.domain.Priority;
 import com.supportdesk.backend.domain.Status;
 import com.supportdesk.backend.domain.Ticket;
+import com.supportdesk.backend.domain.TicketAttachment;
 import com.supportdesk.backend.domain.TicketHistory;
 import com.supportdesk.backend.domain.TicketMessage;
 import com.supportdesk.backend.domain.User;
@@ -18,6 +19,7 @@ import com.supportdesk.backend.exception.UnauthorizedException;
 import com.supportdesk.backend.pipeline.PriorityClassifier;
 import com.supportdesk.backend.pipeline.StatusWorkflow;
 import com.supportdesk.backend.pipeline.TicketPipeline;
+import com.supportdesk.backend.repository.TicketAttachmentRepository;
 import com.supportdesk.backend.repository.TicketMessageRepository;
 import com.supportdesk.backend.repository.TicketRepository;
 import com.supportdesk.backend.repository.UserRepository;
@@ -25,11 +27,18 @@ import com.supportdesk.backend.security.AuthUser;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Paths;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Business rules and access control for tickets:
@@ -43,6 +52,11 @@ public class TicketService {
             Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
 
     private static final int MAX_PAGE_SIZE = 100;
+    private static final int MAX_ATTACHMENTS_PER_MESSAGE = 5;
+    private static final long MAX_ATTACHMENT_BYTES = 5L * 1024 * 1024;
+    private static final Set<String> BLOCKED_EXTENSIONS = Set.of(
+            "exe", "bat", "cmd", "sh", "msi", "ps1", "vbs", "js", "html", "htm", "svg"
+    );
 
     /** Posted in every new ticket's conversation, and when a ticket is closed. */
     static final String RECEIVED_TEXT = "Thanks for contacting support. We have received your ticket and a member of the team "
@@ -54,6 +68,7 @@ public class TicketService {
 
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
+    private final TicketAttachmentRepository attachments;
     private final UserRepository users;
     private final TicketPipeline pipeline;
     private final PriorityClassifier priorityClassifier;
@@ -63,12 +78,14 @@ public class TicketService {
     private final PresenceTracker presence;
     private final CategoryService categories;
 
-    public TicketService(TicketRepository tickets, TicketMessageRepository messages, UserRepository users,
+    public TicketService(TicketRepository tickets, TicketMessageRepository messages,
+                         TicketAttachmentRepository attachments, UserRepository users,
                          TicketPipeline pipeline, PriorityClassifier priorityClassifier, StatusWorkflow workflow,
                          AuditService audit, NotificationService notifications, PresenceTracker presence,
                          CategoryService categories) {
         this.tickets = tickets;
         this.messages = messages;
+        this.attachments = attachments;
         this.users = users;
         this.pipeline = pipeline;
         this.priorityClassifier = priorityClassifier;
@@ -303,19 +320,83 @@ public class TicketService {
         findVisible(caller, ticketId);
         presence.viewing(caller.id(), ticketId);
         notifications.markConversationSeen(caller.id(), ticketId);
-        return messages.findByTicketIdOrderByCreatedAtAscIdAsc(ticketId);
+        List<TicketMessage> list = messages.findByTicketIdOrderByCreatedAtAscIdAsc(ticketId);
+        Map<Long, List<TicketAttachment>> byMessage = attachments.findByTicketIdOrderByIdAsc(ticketId)
+                .stream()
+                .collect(Collectors.groupingBy(TicketAttachment::getMessageId));
+        for (TicketMessage message : list) {
+            message.setAttachments(byMessage.getOrDefault(message.getId(), List.of()));
+        }
+        return list;
     }
 
     @Transactional
     public TicketMessage addMessage(AuthUser caller, Long ticketId, CreateMessageRequest request) {
+        return saveMessage(caller, ticketId, request.body().trim(), List.of());
+    }
+
+    @Transactional
+    public TicketMessage addMessageWithAttachments(AuthUser caller, Long ticketId, String rawBody,
+                                                   List<MultipartFile> files) {
+        String body = rawBody == null ? "" : rawBody.trim();
+        if (body.length() > 2000) {
+            throw new IllegalArgumentException("Message body cannot exceed 2000 characters");
+        }
+        List<MultipartFile> fileList = files == null ? List.of() : files;
+        if (body.isEmpty() && fileList.isEmpty()) {
+            throw new IllegalArgumentException("Please enter a message or attach at least one file");
+        }
+        if (fileList.size() > MAX_ATTACHMENTS_PER_MESSAGE) {
+            throw new IllegalArgumentException("You can attach up to " + MAX_ATTACHMENTS_PER_MESSAGE + " files per message");
+        }
+        return saveMessage(caller, ticketId, body, fileList);
+    }
+
+    @Transactional(readOnly = true)
+    public TicketAttachment getAttachment(AuthUser caller, Long ticketId, Long attachmentId) {
+        findVisible(caller, ticketId);
+        return attachments.findByIdAndTicketId(attachmentId, ticketId)
+                .orElseThrow(() -> new NotFoundException("Attachment " + attachmentId + " not found"));
+    }
+
+    private TicketMessage saveMessage(AuthUser caller, Long ticketId, String body, List<MultipartFile> files) {
         Ticket ticket = findVisible(caller, ticketId);
         if (ticket.getStatus() == Status.CLOSED) {
             throw new ConflictException("This ticket is closed, so no new messages can be added");
         }
         User author = findAccount(caller);
-        TicketMessage saved = messages.save(new TicketMessage(ticketId, author, request.body().trim()));
-        presence.viewing(caller.id(), ticketId); // writing in a conversation means being in it
+        TicketMessage saved = messages.save(new TicketMessage(ticketId, author, body));
 
+        List<TicketAttachment> savedAttachments = new ArrayList<>();
+        for (MultipartFile file : files) {
+            if (file == null || file.isEmpty()) {
+                throw new IllegalArgumentException("Empty files cannot be attached");
+            }
+            if (file.getSize() > MAX_ATTACHMENT_BYTES) {
+                throw new IllegalArgumentException("Each attachment must be 5 MB or smaller");
+            }
+            String filename = sanitizeFilename(file.getOriginalFilename());
+            validateExtension(filename);
+            String contentType = file.getContentType() != null && !file.getContentType().isBlank()
+                    ? file.getContentType()
+                    : "application/octet-stream";
+            try {
+                TicketAttachment entity = new TicketAttachment(
+                        ticketId, saved.getId(), filename, contentType, file.getBytes());
+                savedAttachments.add(attachments.save(entity));
+            } catch (IOException ex) {
+                throw new IllegalArgumentException("Could not read uploaded file: " + filename);
+            }
+        }
+        saved.setAttachments(savedAttachments);
+
+        presence.viewing(caller.id(), ticketId); // writing in a conversation means being in it
+        applyMessageSideEffects(caller, ticket, author, body);
+        return saved;
+    }
+
+    private void applyMessageSideEffects(AuthUser caller, Ticket ticket, User author, String body) {
+        Long ticketId = ticket.getId();
         ticket.touch(Instant.now());
         if (caller.isAdmin()) {
             ticket.setAwaitingAdminReply(false);
@@ -336,14 +417,16 @@ public class TicketService {
                 notifications.notifyAdminsUnlessViewing(ticket, NotificationType.STATUS_CHANGED,
                         "Ticket " + quoted(ticket) + " reopened by " + author.getName());
             }
-            Priority detected = priorityClassifier.classify(request.body());
-            if (detected.ordinal() > ticket.getPriority().ordinal()) {
-                Priority previousPriority = ticket.getPriority();
-                ticket.setPriority(detected);
-                audit.record(ticketId, "PRIORITY_ESCALATED",
-                        previousPriority + " -> " + detected + " automatically from requester follow-up");
-                notifications.notifyAdmins(ticket, NotificationType.STATUS_CHANGED,
-                        "Ticket " + quoted(ticket) + " escalated to " + detected.name().toLowerCase() + " priority");
+            if (!body.isEmpty()) {
+                Priority detected = priorityClassifier.classify(body);
+                if (detected.ordinal() > ticket.getPriority().ordinal()) {
+                    Priority previousPriority = ticket.getPriority();
+                    ticket.setPriority(detected);
+                    audit.record(ticketId, "PRIORITY_ESCALATED",
+                            previousPriority + " -> " + detected + " automatically from requester follow-up");
+                    notifications.notifyAdmins(ticket, NotificationType.STATUS_CHANGED,
+                            "Ticket " + quoted(ticket) + " escalated to " + detected.name().toLowerCase() + " priority");
+                }
             }
         }
         tickets.save(ticket);
@@ -358,7 +441,23 @@ public class TicketService {
             notifications.notifyAdminsUnlessViewing(ticket, NotificationType.NEW_MESSAGE,
                     author.getName() + " wrote on " + quoted(ticket));
         }
-        return saved;
+    }
+
+    private static String sanitizeFilename(String raw) {
+        if (raw == null || raw.isBlank()) return "attachment";
+        String base = Paths.get(raw.replace('\\', '/')).getFileName().toString()
+                .replaceAll("[\\r\\n\\t]", "_").trim();
+        if (base.isEmpty()) return "attachment";
+        return base.length() > 255 ? base.substring(0, 255) : base;
+    }
+
+    private static void validateExtension(String filename) {
+        int dot = filename.lastIndexOf('.');
+        if (dot < 0 || dot == filename.length() - 1) return;
+        String ext = filename.substring(dot + 1).toLowerCase(Locale.ROOT);
+        if (BLOCKED_EXTENSIONS.contains(ext)) {
+            throw new IllegalArgumentException("File type ." + ext + " is not allowed for security reasons");
+        }
     }
 
     private static String quoted(Ticket ticket) {

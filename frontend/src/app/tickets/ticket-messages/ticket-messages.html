@@ -46,7 +46,129 @@
               }
               <span class="muted" [title]="m.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ m.createdAt | timeAgo }}</span>
             </header>
-            <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
+            @if (m.body) {
+              <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
+            }
+
+            @let media = mediaAttachments(m.attachments);
+            @let files = fileAttachments(m.attachments);
+
+            @if (media.length === 1) {
+              @let item = media[0];
+              @let url = mediaUrls()[item.id];
+              <div class="media-single">
+                <div class="media-badge">
+                  {{ isVideo(item) ? 'Video' : 'Picture' }}
+                </div>
+                <button
+                  type="button"
+                  class="media-download"
+                  [title]="'Download ' + item.originalFilename"
+                  [attr.aria-label]="'Download ' + item.originalFilename"
+                  (click)="downloadAttachment(m.ticketId, item, $event)"
+                >
+                  ↓
+                </button>
+                @if (url) {
+                  @if (isImage(item)) {
+                    <img
+                      [src]="url"
+                      [alt]="item.originalFilename"
+                      class="media-preview clickable"
+                      (click)="openLightbox(item)"
+                    />
+                  } @else {
+                    <video [src]="url" controls preload="metadata" class="media-preview"></video>
+                  }
+                } @else {
+                  <div class="media-loading muted">Loading {{ isVideo(item) ? 'video' : 'picture' }}…</div>
+                }
+              </div>
+            } @else if (media.length > 1) {
+              @let activeIdx = activeMediaIndex(m.id, media.length);
+              @let activeItem = media[activeIdx];
+              @let activeUrl = mediaUrls()[activeItem.id];
+              <div class="media-stack" [attr.aria-label]="media.length + ' media attachments'">
+                <div class="stack-layer layer-2" aria-hidden="true"></div>
+                <div class="stack-layer layer-1" aria-hidden="true"></div>
+                <div class="stack-card">
+                  <div class="media-badge">
+                    {{ isVideo(activeItem) ? 'Video' : 'Picture' }} · {{ activeIdx + 1 }} / {{ media.length }}
+                  </div>
+                  <button
+                    type="button"
+                    class="media-download"
+                    [title]="'Download ' + activeItem.originalFilename"
+                    [attr.aria-label]="'Download ' + activeItem.originalFilename"
+                    (click)="downloadAttachment(m.ticketId, activeItem, $event)"
+                  >
+                    ↓
+                  </button>
+                  @if (activeUrl) {
+                    @if (isImage(activeItem)) {
+                      <img
+                        [src]="activeUrl"
+                        [alt]="activeItem.originalFilename"
+                        class="media-preview clickable"
+                        (click)="openLightbox(activeItem)"
+                      />
+                    } @else {
+                      <video [src]="activeUrl" controls preload="metadata" class="media-preview"></video>
+                    }
+                  } @else {
+                    <div class="media-loading muted">Loading {{ isVideo(activeItem) ? 'video' : 'picture' }}…</div>
+                  }
+                  <button
+                    type="button"
+                    class="stack-nav prev"
+                    aria-label="Previous attachment"
+                    (click)="stepStack(m.id, -1, media.length, $event)"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    class="stack-nav next"
+                    aria-label="Next attachment"
+                    (click)="stepStack(m.id, 1, media.length, $event)"
+                  >
+                    ›
+                  </button>
+                </div>
+                <div class="stack-dots" role="tablist" aria-label="Select stacked media">
+                  @for (item of media; track item.id; let i = $index) {
+                    <button
+                      type="button"
+                      class="stack-dot"
+                      [class.active]="i === activeIdx"
+                      [attr.aria-label]="'Show ' + (isVideo(item) ? 'video ' : 'picture ') + (i + 1)"
+                      (click)="setStackIndex(m.id, i, $event)"
+                    ></button>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (files.length > 0) {
+              <div class="message-attachments">
+                @for (a of files; track a.id) {
+                  <button
+                    type="button"
+                    class="attachment-chip"
+                    [title]="'Download ' + a.originalFilename"
+                    (click)="downloadAttachment(m.ticketId, a)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span class="attachment-name">{{ a.originalFilename }}</span>
+                    <span class="muted">{{ formatSize(a.sizeBytes) }}</span>
+                  </button>
+                }
+              </div>
+            }
           </div>
         </article>
       }
@@ -56,7 +178,45 @@
   @if (closed()) {
     <p class="muted">This ticket is closed, so new messages are turned off.</p>
   } @else {
+    @if (pendingFiles().length > 0) {
+      <div class="pending-attachments" aria-label="Selected attachments">
+        @for (file of pendingFiles(); track $index) {
+          <span class="attachment-chip pending">
+            <span class="attachment-name">{{ file.name }}</span>
+            <span class="muted">{{ formatSize(file.size) }}</span>
+            <button
+              type="button"
+              class="remove-attachment"
+              [attr.aria-label]="'Remove ' + file.name"
+              (click)="removePendingFile($index)"
+            >
+              ×
+            </button>
+          </span>
+        }
+      </div>
+    }
+
     <form class="composer" (submit)="onSubmit($event)">
+      <input
+        #fileInput
+        type="file"
+        multiple
+        class="sr-only"
+        (change)="onFilesSelected($event)"
+      />
+      <button
+        type="button"
+        class="btn attach-btn"
+        aria-label="Attach files"
+        title="Attach files"
+        [disabled]="sending()"
+        (click)="fileInput.click()"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+        </svg>
+      </button>
       <label>
         <span class="sr-only">Your message</span>
         <textarea
@@ -65,7 +225,7 @@
           rows="1"
           placeholder="Write a message…"
           maxlength="2000"
-          (input)="resizeComposer()"
+          (input)="onInput()"
           (keydown.enter)="onEnter($event)"
           (keydown.control.enter)="send()"
         ></textarea>
@@ -75,7 +235,7 @@
         class="btn primary send-btn"
         aria-label="Send message"
         title="Send message"
-        [disabled]="sending() || draft.invalid"
+        [disabled]="!canSend()"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 12h14" />
@@ -83,5 +243,19 @@
         </svg>
       </button>
     </form>
+  }
+  @if (lightbox(); as box) {
+    <div class="media-lightbox" role="dialog" aria-modal="true" [attr.aria-label]="box.attachment.originalFilename" (click)="closeLightbox()">
+      <div class="lightbox-inner" (click)="$event.stopPropagation()">
+        <header>
+          <span>{{ box.attachment.originalFilename }}</span>
+          <div class="lightbox-actions">
+            <button type="button" class="btn sm" (click)="downloadAttachment(box.attachment.ticketId, box.attachment)">Download</button>
+            <button type="button" class="btn sm" aria-label="Close preview" (click)="closeLightbox()">×</button>
+          </div>
+        </header>
+        <img [src]="box.url" [alt]="box.attachment.originalFilename" />
+      </div>
+    </div>
   }
 </section>

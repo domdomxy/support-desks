@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { API_URL } from '../../core/config';
-import { Ticket } from '../../core/ticket.model';
+import { ConversationService } from '../../core/conversation.service';
+import { Ticket, TicketMessage } from '../../core/ticket.model';
 import { ChatDock } from './chat-dock';
 
 const session = {
@@ -90,5 +91,116 @@ describe('ChatDock', () => {
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Technical');
     TestBed.inject(HttpTestingController).match(() => true);
+  });
+
+  it('stops being minimized when a new message comes in', async () => {
+    const dock = TestBed.inject(ChatDockService);
+    const conversations = TestBed.inject(ConversationService);
+    const http = TestBed.inject(HttpTestingController);
+
+    dock.open(ticket);
+    const fixture = TestBed.createComponent(ChatDock);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+
+    // Initial history arrives while open
+    const initial: TicketMessage[] = [
+      {
+        id: 1,
+        ticketId: 7,
+        authorId: 5,
+        authorName: 'Amira',
+        authorRole: 'USER',
+        body: 'Hello',
+        automated: false,
+        createdAt: '2026-11-28T10:00:00Z',
+      },
+    ];
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush(initial);
+    fixture.detectChanges();
+
+    // User minimizes the dock
+    dock.toggle(7);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
+    fixture.detectChanges();
+    expect(dock.docks()[0].minimized).toBe(true);
+
+    // Same user's own message (e.g. from the full ticket page) keeps it minimized
+    conversations.send(7, 'Adding more info').subscribe();
+    http.expectOne({ method: 'POST', url: `${API_URL}/tickets/7/messages` }).flush({
+      id: 2,
+      ticketId: 7,
+      authorId: 5,
+      authorName: 'Amira',
+      authorRole: 'USER',
+      body: 'Adding more info',
+      automated: false,
+      createdAt: '2026-11-28T10:01:00Z',
+    });
+    fixture.detectChanges();
+    expect(dock.docks()[0].minimized).toBe(true);
+
+    // A reply comes in from support -> dock stops being minimized
+    conversations.refresh(7);
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush([
+      ...initial,
+      {
+        id: 2,
+        ticketId: 7,
+        authorId: 5,
+        authorName: 'Amira',
+        authorRole: 'USER',
+        body: 'Adding more info',
+        automated: false,
+        createdAt: '2026-11-28T10:01:00Z',
+      },
+      {
+        id: 3,
+        ticketId: 7,
+        authorId: 1,
+        authorName: 'Support Admin',
+        authorRole: 'ADMIN',
+        body: 'We are looking into this',
+        automated: false,
+        createdAt: '2026-11-28T10:02:00Z',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(dock.docks()[0].minimized).toBe(false);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-ticket-messages')).not.toBeNull();
+    http.match(() => true);
+  });
+
+  it('stays minimized on initial load if minimized before messages arrive', async () => {
+    const dock = TestBed.inject(ChatDockService);
+    const http = TestBed.inject(HttpTestingController);
+
+    dock.open(ticket);
+    dock.toggle(7);
+    const fixture = TestBed.createComponent(ChatDock);
+    fixture.componentRef.setInput('dock', dock.docks()[0]);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush([
+      {
+        id: 1,
+        ticketId: 7,
+        authorId: 1,
+        authorName: 'Support Admin',
+        authorRole: 'ADMIN',
+        body: 'Existing message',
+        automated: false,
+        createdAt: '2026-11-28T10:00:00Z',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(dock.docks()[0].minimized).toBe(true);
+    http.match(() => true);
   });
 });

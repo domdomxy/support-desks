@@ -57,6 +57,21 @@ describe('ChatDockService', () => {
     expect(dock.docks().map((d) => d.ticket.id)).toEqual([2, 3]);
   });
 
+  it('expands a minimized dock without touching other minimized docks', () => {
+    const dock = setup('ADMIN');
+    dock.open(ticket(1));
+    dock.open(ticket(2));
+    dock.toggle(1);
+    dock.toggle(2);
+    expect(dock.docks().map((d) => d.minimized)).toEqual([true, true]);
+
+    dock.expand(1);
+    expect(dock.docks().map((d) => d.minimized)).toEqual([false, true]);
+
+    dock.expand(999); // unknown dock is a no-op
+    expect(dock.docks().map((d) => d.minimized)).toEqual([false, true]);
+  });
+
   it('never opens more windows than fit on the screen', () => {
     const dock = setup('ADMIN', 1600);
     [1, 2, 3, 4, 5].forEach((id) => dock.open(ticket(id)));

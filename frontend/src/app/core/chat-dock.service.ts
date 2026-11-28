@@ -45,6 +45,11 @@ export class ChatDockService {
     this.docks.update((list) => list.map((d) => (d.ticket.id === ticketId ? { ...d, minimized: !d.minimized } : d)));
   }
 
+  expand(ticketId: number): void {
+    if (!this.docks().some((d) => d.ticket.id === ticketId && d.minimized)) return;
+    this.docks.update((list) => list.map((d) => (d.ticket.id === ticketId ? { ...d, minimized: false } : d)));
+  }
+
   close(ticketId: number): void {
     this.docks.update((list) => list.filter((d) => d.ticket.id !== ticketId));
   }

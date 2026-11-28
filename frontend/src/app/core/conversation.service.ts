@@ -10,11 +10,14 @@ const POLL_MS = 5000;
 export interface Conversation {
   readonly messages: Signal<TicketMessage[]>;
   readonly error: Signal<string | null>;
+  /** True once at least one message list response has arrived from the server. */
+  readonly loaded: Signal<boolean>;
 }
 
 interface Channel extends Conversation {
   readonly messages: WritableSignal<TicketMessage[]>;
   readonly error: WritableSignal<string | null>;
+  readonly loaded: WritableSignal<boolean>;
   watchers: number;
   poll: Subscription;
 }
@@ -73,7 +76,10 @@ export class ConversationService {
     const channel = this.channels.get(ticketId);
     if (!channel) return;
     this.api.messages(ticketId).subscribe({
-      next: (list) => absorb(channel.messages, list),
+      next: (list) => {
+        absorb(channel.messages, list);
+        channel.loaded.set(true);
+      },
       error: () => undefined, // the poll will try again
     });
   }
@@ -91,6 +97,7 @@ export class ConversationService {
   private start(ticketId: number): Channel {
     const messages = signal<TicketMessage[]>([]);
     const error = signal<string | null>(null);
+    const loaded = signal(false);
 
     const poll = timer(0, POLL_MS)
       .pipe(
@@ -106,8 +113,9 @@ export class ConversationService {
       .subscribe((list) => {
         error.set(null);
         absorb(messages, list);
+        loaded.set(true);
       });
 
-    return { messages, error, watchers: 0, poll };
+    return { messages, error, loaded, watchers: 0, poll };
   }
 }

@@ -79,8 +79,10 @@ describe('ConversationService', () => {
 
   it('asks for the newest messages right away when told something happened, and adds only the new ones', async () => {
     const view = service.watch(7);
+    expect(view.loaded()).toBe(false);
     await new Promise((r) => setTimeout(r, 20));
     http.expectOne(`${API_URL}/tickets/7/messages`).flush([message(1, 'Hello')]);
+    expect(view.loaded()).toBe(true);
 
     service.refresh(7);
     http

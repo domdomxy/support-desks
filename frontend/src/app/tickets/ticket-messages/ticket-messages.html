@@ -1,4 +1,4 @@
-<section class="conversation">
+<section class="card conversation">
   <h2>Conversation</h2>
 
   @if (error()) {
@@ -18,14 +18,17 @@
 
     @for (m of messages(); track m.id) {
       <article [class]="'message ' + (m.authorId === me()?.id ? 'mine' : 'theirs')">
-        <header>
-          <strong>{{ m.authorName }}</strong>
-          @if (m.authorRole === 'ADMIN') {
-            <span class="role">admin</span>
-          }
-          <span class="muted">{{ m.createdAt | date: 'dd MMM, HH:mm' }}</span>
-        </header>
-        <p>{{ m.body }}</p>
+        <span class="avatar sm" aria-hidden="true">{{ m.authorName.charAt(0) }}</span>
+        <div class="bubble">
+          <header>
+            <strong>{{ m.authorName }}</strong>
+            @if (m.authorRole === 'ADMIN') {
+              <span class="role">admin</span>
+            }
+            <span class="muted">{{ m.createdAt | date: 'dd MMM, HH:mm' }}</span>
+          </header>
+          <p>{{ m.body }}</p>
+        </div>
       </article>
     }
   </div>
@@ -47,7 +50,7 @@
         <button type="submit" class="btn primary" [disabled]="sending() || draft.invalid">
           {{ sending() ? 'Sending…' : 'Send message' }}
         </button>
-        <span class="muted">Ctrl+Enter also sends.</span>
+        <span class="muted hint">Ctrl+Enter also sends.</span>
       </div>
     </form>
   }

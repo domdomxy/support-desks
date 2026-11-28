@@ -1,55 +1,74 @@
-<p><a routerLink="/">Back to tickets</a></p>
+<a routerLink="/" class="back-link"><span aria-hidden="true">←</span> Back to tickets</a>
 
 @if (error()) {
   <div class="alert error" role="alert">{{ error() }}</div>
 }
 
 @if (details(); as d) {
-  <div class="page-head">
+  <header class="ticket-head">
     <h1>{{ d.ticket.title }}</h1>
-  </div>
+    <div class="meta">
+      <span [class]="'badge ' + d.ticket.priority">{{ d.ticket.priority.toLowerCase() }} priority</span>
+      <span [class]="'status ' + d.ticket.status">{{ label(d.ticket.status) }}</span>
+    </div>
+  </header>
 
-  <div class="meta">
-    <span [class]="'badge ' + d.ticket.priority">{{ d.ticket.priority.toLowerCase() }} priority</span>
-    <span [class]="'status ' + d.ticket.status">{{ label(d.ticket.status) }}</span>
-    <span class="muted">
-      @if (isAdmin()) {
-        From {{ d.ticket.requesterName }} ({{ d.ticket.requesterEmail }}),
-      }
-      {{ d.ticket.createdAt | date: 'dd MMM yyyy, HH:mm' }}
-    </span>
-  </div>
+  <div class="ticket-layout">
+    <div class="ticket-main">
+      <section class="card">
+        <h2>Description</h2>
+        <p class="description">{{ d.ticket.description }}</p>
+      </section>
 
-  <p class="description">{{ d.ticket.description }}</p>
+      <app-ticket-messages [ticketId]="d.ticket.id" [closed]="d.ticket.status === 'CLOSED'" />
+    </div>
 
-  @if (isAdmin()) {
-    <section>
-      <h2>Change status</h2>
-      @if (d.allowedTransitions.length === 0) {
-        <p class="muted">This ticket is closed. No further changes are possible.</p>
-      } @else {
-        <div class="actions">
-          @for (next of d.allowedTransitions; track next) {
-            <button type="button" class="btn" [disabled]="busy()" (click)="move(next)">
-              Move to {{ label(next) }}
-            </button>
+    <aside class="ticket-side">
+      <section class="card">
+        <h2>Details</h2>
+        <dl class="details">
+          @if (isAdmin()) {
+            <div>
+              <dt>Requester</dt>
+              <dd>{{ d.ticket.requesterName }}</dd>
+              <dd class="muted">{{ d.ticket.requesterEmail }}</dd>
+            </div>
           }
-        </div>
-      }
-    </section>
-  }
+          <div>
+            <dt>Created</dt>
+            <dd>{{ d.ticket.createdAt | date: 'dd MMM yyyy, HH:mm' }}</dd>
+          </div>
+        </dl>
+      </section>
 
-  <app-ticket-messages [ticketId]="d.ticket.id" [closed]="d.ticket.status === 'CLOSED'" />
-
-  <section>
-    <h2>History</h2>
-    <ol class="history">
-      @for (h of d.history; track h.id) {
-        <li>
-          <span class="muted">{{ h.createdAt | date: 'dd MMM yyyy, HH:mm:ss' }}</span>
-          <span>{{ h.details }}</span>
-        </li>
+      @if (isAdmin()) {
+        <section class="card">
+          <h2>Change status</h2>
+          @if (d.allowedTransitions.length === 0) {
+            <p class="muted">This ticket is closed. No further changes are possible.</p>
+          } @else {
+            <div class="side-actions">
+              @for (next of d.allowedTransitions; track next) {
+                <button type="button" class="btn" [disabled]="busy()" (click)="move(next)">
+                  Move to {{ label(next) }}
+                </button>
+              }
+            </div>
+          }
+        </section>
       }
-    </ol>
-  </section>
+
+      <section class="card">
+        <h2>History</h2>
+        <ol class="history">
+          @for (h of d.history; track h.id) {
+            <li>
+              <span class="muted when">{{ h.createdAt | date: 'dd MMM yyyy, HH:mm:ss' }}</span>
+              <span>{{ h.details }}</span>
+            </li>
+          }
+        </ol>
+      </section>
+    </aside>
+  </div>
 }

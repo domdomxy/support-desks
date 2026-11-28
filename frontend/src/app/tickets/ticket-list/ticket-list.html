@@ -1,11 +1,16 @@
 <div class="page-head">
-  <h1>{{ isAdmin() ? 'All tickets' : 'My tickets' }}</h1>
+  <div>
+    <h1>{{ isAdmin() ? 'All tickets' : 'My tickets' }}</h1>
+    @if (!loading() && !error()) {
+      <p class="muted">{{ tickets().length }} {{ tickets().length === 1 ? 'ticket' : 'tickets' }}</p>
+    }
+  </div>
   @if (!isAdmin()) {
-    <a routerLink="/new" class="btn primary">Create ticket</a>
+    <a routerLink="/new" class="btn primary">+ Create ticket</a>
   }
 </div>
 
-<div class="filters">
+<div class="toolbar">
   <label>
     Status
     <select (change)="setStatus($any($event.target).value)">
@@ -34,38 +39,45 @@
 }
 
 @if (loading()) {
-  <p class="muted">Loading tickets…</p>
+  <p class="muted" role="status">Loading tickets…</p>
 } @else if (!error() && tickets().length === 0) {
-  @if (isAdmin()) {
-    <p class="muted">No tickets match these filters.</p>
-  } @else {
-    <p class="muted">You have no tickets here yet. <a routerLink="/new">Create your first one.</a></p>
-  }
+  <div class="empty">
+    <span class="empty-icon" aria-hidden="true">✓</span>
+    @if (isAdmin()) {
+      <p class="empty-title">Nothing to show</p>
+      <p class="muted">No tickets match these filters.</p>
+    } @else {
+      <p class="empty-title">No tickets yet</p>
+      <p class="muted">When something goes wrong, tell support about it. <a routerLink="/new">Create your first ticket.</a></p>
+    }
+  </div>
 } @else if (tickets().length > 0) {
-  <table>
-    <thead>
-      <tr>
-        <th>Priority</th>
-        <th>Title</th>
-        @if (isAdmin()) {
-          <th class="hide-sm">Requester</th>
-        }
-        <th>Status</th>
-        <th class="hide-sm">Created</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (t of tickets(); track t.id) {
+  <div class="table-wrap">
+    <table>
+      <thead>
         <tr>
-          <td><span [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
-          <td><a [routerLink]="['/tickets', t.id]">{{ t.title }}</a></td>
+          <th>Priority</th>
+          <th>Title</th>
           @if (isAdmin()) {
-            <td class="hide-sm">{{ t.requesterName }}</td>
+            <th class="hide-sm">Requester</th>
           }
-          <td><span [class]="'status ' + t.status">{{ label(t.status) }}</span></td>
-          <td class="hide-sm">{{ t.createdAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+          <th>Status</th>
+          <th class="hide-sm">Created</th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (t of tickets(); track t.id) {
+          <tr>
+            <td><span [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
+            <td class="title-cell"><a [routerLink]="['/tickets', t.id]">{{ t.title }}</a></td>
+            @if (isAdmin()) {
+              <td class="hide-sm">{{ t.requesterName }}</td>
+            }
+            <td><span [class]="'status ' + t.status">{{ label(t.status) }}</span></td>
+            <td class="date hide-sm">{{ t.createdAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 }

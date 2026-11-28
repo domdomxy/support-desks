@@ -1,8 +1,11 @@
 <header class="topbar">
-  <a routerLink="/" class="brand">Support desk</a>
+  <a routerLink="/" class="brand">
+    <span class="brand-mark" aria-hidden="true">S</span>
+    Support desk
+  </a>
 
   @if (auth.user(); as user) {
-    <nav>
+    <nav aria-label="Main">
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
         {{ user.role === 'ADMIN' ? 'All tickets' : 'My tickets' }}
       </a>
@@ -11,12 +14,13 @@
       }
     </nav>
     <div class="account">
-      <span>{{ user.name }}</span>
+      <span class="avatar" aria-hidden="true">{{ user.name.charAt(0) }}</span>
+      <span class="account-name hide-sm">{{ user.name }}</span>
       <span class="role">{{ user.role === 'ADMIN' ? 'admin' : 'user' }}</span>
       <button type="button" class="btn" (click)="auth.logout()">Sign out</button>
     </div>
   } @else {
-    <nav>
+    <nav aria-label="Main">
       <a routerLink="/login" routerLinkActive="active">Sign in</a>
       <a routerLink="/register" routerLinkActive="active">Create account</a>
     </nav>

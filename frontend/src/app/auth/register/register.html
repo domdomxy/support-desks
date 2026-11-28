@@ -1,5 +1,7 @@
 <div class="auth-card">
-  <h1>Create account</h1>
+  <span class="brand-mark" aria-hidden="true">S</span>
+  <h1>Create your account</h1>
+  <p class="lead muted">It takes a minute, then you can open your first ticket.</p>
 
   @if (error()) {
     <div class="alert error" role="alert">{{ error() }}</div>
@@ -30,10 +32,10 @@
       }
     </label>
 
-    <button type="submit" class="btn primary" [disabled]="submitting()">
+    <button type="submit" class="btn primary block" [disabled]="submitting()">
       {{ submitting() ? 'Creating account…' : 'Create account' }}
     </button>
   </form>
 
-  <p class="muted">Already registered? <a routerLink="/login">Sign in</a>.</p>
+  <p class="switch muted">Already registered? <a routerLink="/login">Sign in</a>.</p>
 </div>

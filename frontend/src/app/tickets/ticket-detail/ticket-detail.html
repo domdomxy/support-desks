@@ -6,12 +6,22 @@
 
 @if (details(); as d) {
   <header class="ticket-head">
+    <p class="ticket-id">Ticket #{{ d.ticket.id }}</p>
     <h1>{{ d.ticket.title }}</h1>
     <div class="meta">
       <span [class]="'badge ' + d.ticket.priority">{{ d.ticket.priority.toLowerCase() }} priority</span>
       <span [class]="'status ' + d.ticket.status">{{ label(d.ticket.status) }}</span>
       <span class="chip">{{ categoryLabel(d.ticket.category) }}</span>
     </div>
+
+    <ol class="status-track" aria-label="Ticket progress">
+      @for (step of track; track step; let i = $index) {
+        @let state = stage(step, d.ticket.status);
+        <li [class]="state" [style.--i]="i" [attr.aria-current]="state === 'current' ? 'step' : null">
+          {{ label(step) }}
+        </li>
+      }
+    </ol>
   </header>
 
   <div class="ticket-layout">

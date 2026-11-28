@@ -94,7 +94,7 @@
       <tbody>
         @for (t of tickets(); track t.id) {
           @let open = expanded().has(t.id);
-          <tr [class.open]="open">
+          <tr [class.open]="open" [attr.data-priority]="t.priority">
             <td class="expand-cell">
               <button
                 type="button"
@@ -131,7 +131,7 @@
             </td>
           </tr>
           @if (open) {
-            <tr class="detail-row" [id]="'ticket-details-' + t.id">
+            <tr class="detail-row" [id]="'ticket-details-' + t.id" [attr.data-priority]="t.priority">
               <td colspan="8">
                 <div class="detail-body">
                   <h3>Description</h3>

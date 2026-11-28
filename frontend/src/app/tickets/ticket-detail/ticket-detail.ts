@@ -3,7 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/http-error';
-import { Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
+import { STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 import { TicketMessages } from '../ticket-messages/ticket-messages';
 
@@ -19,6 +19,7 @@ export class TicketDetail implements OnInit {
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly label = statusLabel;
+  protected readonly track = STATUSES;
   protected readonly categoryLabel = categoryLabel;
   protected readonly details = signal<TicketDetails | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -26,6 +27,13 @@ export class TicketDetail implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  /** Where a step of the status track stands for a ticket that is currently in `current`. */
+  protected stage(step: Status, current: Status): 'done' | 'current' | 'todo' {
+    const at = STATUSES.indexOf(step);
+    const now = STATUSES.indexOf(current);
+    return at < now ? 'done' : at === now ? 'current' : 'todo';
   }
 
   protected move(status: Status): void {

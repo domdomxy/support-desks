@@ -3,6 +3,9 @@
   <h1>Welcome back</h1>
   <p class="lead muted">Sign in to follow your tickets and talk to support.</p>
 
+  @if (auth.accountDeleted()) {
+    <div class="alert success" role="status">Your account and all of your tickets have been deleted.</div>
+  }
   @if (auth.sessionExpired()) {
     <div class="alert error" role="alert">Your session has ended. Sign in again to continue.</div>
   }

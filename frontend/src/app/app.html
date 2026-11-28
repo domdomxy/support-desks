@@ -17,10 +17,7 @@
     </nav>
     <div class="account">
       <app-notification-bell />
-      <span class="avatar" aria-hidden="true">{{ user.name.charAt(0) }}</span>
-      <span class="account-name hide-sm">{{ user.name }}</span>
-      <span class="role">{{ user.role === 'ADMIN' ? 'admin' : 'user' }}</span>
-      <button type="button" class="btn" (click)="auth.logout()">Sign out</button>
+      <app-account-menu />
     </div>
   } @else {
     <nav aria-label="Main">

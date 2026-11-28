@@ -1,0 +1,41 @@
+<div class="page-head">
+  <div>
+    <h1>Account</h1>
+    @if (auth.user(); as user) {
+      <p class="muted">{{ user.name }} · {{ user.email }}</p>
+    }
+  </div>
+</div>
+
+<section class="card danger-zone form-card" aria-labelledby="delete-title">
+  <h2 id="delete-title">Delete account</h2>
+  <p>
+    This permanently deletes your account <strong>and all of your tickets</strong>, including their messages and
+    history. It cannot be undone.
+  </p>
+
+  @if (!confirming()) {
+    <button type="button" class="btn danger" (click)="askDelete()">Delete my account</button>
+  } @else {
+    @if (error()) {
+      <div class="alert error" role="alert">{{ error() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form">
+      <label>
+        Enter your password to confirm
+        <input formControlName="password" type="password" autocomplete="current-password" />
+        @if (form.controls.password.invalid && form.controls.password.touched) {
+          <span class="field-error">Enter your password.</span>
+        }
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="btn danger" [disabled]="submitting()">
+          {{ submitting() ? 'Deleting…' : 'Yes, delete everything' }}
+        </button>
+        <button type="button" class="btn" [disabled]="submitting()" (click)="cancel()">Cancel</button>
+      </div>
+    </form>
+  }
+</section>

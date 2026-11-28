@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Middleware #3: limits how often a client can create tickets, log in, register or post messages
+ * Middleware #3: limits how often a client can create tickets, log in, register, delete the account or post messages
  * (fixed window, in memory). Logged-in callers are counted per user, others per IP address.
  * Over the limit -> 429 with a Retry-After header.
  */
@@ -28,6 +28,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Set<String> LIMITED_POSTS =
             Set.of("/api/tickets", "/api/auth/login", "/api/auth/register");
+
+    /** Deleting an account checks the password, so it is limited like login. */
+    private static final String DELETE_ACCOUNT_PATH = "/api/auth/me";
 
     private static final Pattern MESSAGES_PATH = Pattern.compile("/api/tickets/\\d+/messages");
     private static final String MESSAGES_GROUP = "/api/tickets/*/messages";
@@ -49,14 +52,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"POST".equalsIgnoreCase(request.getMethod()) || groupOf(request.getRequestURI()) == null;
+        return groupOf(request) == null;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        String group = groupOf(request.getRequestURI());
+        String group = groupOf(request);
         int limit = MESSAGES_GROUP.equals(group) ? maxMessages : maxRequests;
 
         long retryAfter = check(group + "|" + client(request), limit);
@@ -69,7 +72,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /** Which counter a request belongs to, or null if it is not limited. */
-    private String groupOf(String uri) {
+    private String groupOf(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        if ("DELETE".equalsIgnoreCase(request.getMethod())) {
+            return DELETE_ACCOUNT_PATH.equals(uri) ? "DELETE " + uri : null;
+        }
+        if (!"POST".equalsIgnoreCase(request.getMethod())) {
+            return null;
+        }
         if (LIMITED_POSTS.contains(uri)) {
             return uri;
         }

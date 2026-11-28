@@ -39,6 +39,9 @@ export class AuthService {
   /** True after the server rejected our token, so the login page can explain why we are there. */
   readonly sessionExpired = signal(false);
 
+  /** True right after the user deleted their account, so the login page can confirm it. */
+  readonly accountDeleted = signal(false);
+
   login(email: string, password: string): Observable<User> {
     return this.http.post<AuthResponse>(`${API_URL}/auth/login`, { email, password }).pipe(
       tap((res) => this.start(res)),
@@ -50,6 +53,19 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${API_URL}/auth/register`, { name, email, password }).pipe(
       tap((res) => this.start(res)),
       map((res) => res.user),
+    );
+  }
+
+  /**
+   * Deletes the signed-in user's account and all of their tickets (the password is asked again).
+   * On success the session is cleared and the user lands on the login page.
+   */
+  deleteAccount(password: string): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/auth/me`, { body: { password } }).pipe(
+      tap(() => {
+        this.accountDeleted.set(true);
+        this.logout();
+      }),
     );
   }
 
@@ -68,6 +84,7 @@ export class AuthService {
     const session: Session = { token: res.token, user: res.user };
     this.session.set(session);
     this.sessionExpired.set(false);
+    this.accountDeleted.set(false);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     } catch {

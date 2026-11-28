@@ -13,6 +13,15 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     List<Ticket> findByOwnerId(Long ownerId, Sort sort);
 
+    /** Used when an account is deleted: the ids of every ticket the user owns, including ones they deleted from their list. */
+    @Query("select t.id from Ticket t where t.ownerId = :ownerId")
+    List<Long> findIdsByOwnerId(@Param("ownerId") Long ownerId);
+
+    /** Used when an account is deleted: removes all of the user's tickets for good. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Ticket t where t.ownerId = :ownerId")
+    int deleteAllByOwnerId(@Param("ownerId") Long ownerId);
+
     /** Used when an admin deletes a category: its tickets stay, without a category. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Ticket t set t.category = null where t.category.id = :categoryId")

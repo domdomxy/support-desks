@@ -1,0 +1,35 @@
+@if (auth.user(); as user) {
+  <div class="account-menu">
+    <button
+      #trigger
+      type="button"
+      class="account-trigger"
+      aria-controls="account-panel"
+      [attr.aria-expanded]="open()"
+      [attr.aria-label]="'Account menu for ' + user.name"
+      (click)="toggle()"
+    >
+      <span class="avatar" aria-hidden="true">{{ user.name.charAt(0) }}</span>
+      <span class="account-name hide-sm">{{ user.name }}</span>
+      <span class="role">{{ user.role === 'ADMIN' ? 'admin' : 'user' }}</span>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" class="chevron">
+        <path fill="currentColor" d="M7 10l5 5 5-5z" />
+      </svg>
+    </button>
+
+    @if (open()) {
+      <div id="account-panel" class="account-panel" role="region" aria-label="Account">
+        <div class="account-panel-head">
+          <strong>{{ user.name }}</strong>
+          <span class="muted">{{ user.email }}</span>
+        </div>
+        <ul class="account-panel-list">
+          @if (user.role === 'USER') {
+            <li><a routerLink="/account" (click)="close()">Account</a></li>
+          }
+          <li><button type="button" (click)="signOut()">Sign out</button></li>
+        </ul>
+      </div>
+    }
+  </div>
+}

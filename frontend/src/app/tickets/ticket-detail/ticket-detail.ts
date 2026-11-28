@@ -1,0 +1,50 @@
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { errorMessage } from '../../core/http-error';
+import { Status, TicketDetails, statusLabel } from '../../core/ticket.model';
+import { TicketService } from '../../core/ticket.service';
+
+@Component({
+  selector: 'app-ticket-detail',
+  imports: [RouterLink, DatePipe],
+  templateUrl: './ticket-detail.html',
+})
+export class TicketDetail implements OnInit {
+  private readonly api = inject(TicketService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly id = Number(this.route.snapshot.paramMap.get('id'));
+
+  protected readonly label = statusLabel;
+  protected readonly details = signal<TicketDetails | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly busy = signal(false);
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected move(status: Status): void {
+    this.busy.set(true);
+    this.api.updateStatus(this.id, status).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.load();
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(err));
+      },
+    });
+  }
+
+  private load(): void {
+    this.api.get(this.id).subscribe({
+      next: (details) => {
+        this.details.set(details);
+        this.error.set(null);
+      },
+      error: (err) => this.error.set(errorMessage(err)),
+    });
+  }
+}

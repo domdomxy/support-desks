@@ -1,0 +1,50 @@
+<div class="page-head">
+  <h1>Create ticket</h1>
+</div>
+
+<p class="muted">Describe the problem. The support system sets the priority for you.</p>
+
+@if (error()) {
+  <div class="alert error" role="alert">{{ error() }}</div>
+}
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="form">
+  <label>
+    Your name
+    <input formControlName="requesterName" autocomplete="name" />
+    @if (showError('requesterName')) {
+      <span class="field-error">Enter your name.</span>
+    }
+  </label>
+
+  <label>
+    Your email
+    <input formControlName="requesterEmail" type="email" autocomplete="email" />
+    @if (showError('requesterEmail')) {
+      <span class="field-error">Enter a valid email address.</span>
+    }
+  </label>
+
+  <label>
+    Title
+    <input formControlName="title" />
+    @if (showError('title')) {
+      <span class="field-error">The title needs 5 to 120 characters.</span>
+    }
+  </label>
+
+  <label>
+    What happened?
+    <textarea formControlName="description" rows="6"></textarea>
+    @if (showError('description')) {
+      <span class="field-error">The description needs 10 to 2000 characters.</span>
+    }
+  </label>
+
+  <div class="actions">
+    <button type="submit" class="btn primary" [disabled]="submitting()">
+      {{ submitting() ? 'Creating…' : 'Create ticket' }}
+    </button>
+    <a routerLink="/" class="btn">Cancel</a>
+  </div>
+</form>

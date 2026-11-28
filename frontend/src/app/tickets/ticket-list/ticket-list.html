@@ -1,0 +1,61 @@
+<div class="page-head">
+  <h1>Tickets</h1>
+  <a routerLink="/new" class="btn primary">Create ticket</a>
+</div>
+
+<div class="filters">
+  <label>
+    Status
+    <select (change)="setStatus($any($event.target).value)">
+      <option value="">All statuses</option>
+      @for (s of statuses; track s) {
+        <option [value]="s">{{ label(s) }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    Priority
+    <select (change)="setPriority($any($event.target).value)">
+      <option value="">All priorities</option>
+      @for (p of priorities; track p) {
+        <option [value]="p">{{ p.toLowerCase() }}</option>
+      }
+    </select>
+  </label>
+</div>
+
+@if (error()) {
+  <div class="alert error" role="alert">
+    {{ error() }}
+    <button class="btn" (click)="load()">Retry</button>
+  </div>
+}
+
+@if (loading()) {
+  <p class="muted">Loading tickets…</p>
+} @else if (!error() && tickets().length === 0) {
+  <p class="muted">No tickets match these filters. <a routerLink="/new">Create the first one.</a></p>
+} @else if (tickets().length > 0) {
+  <table>
+    <thead>
+      <tr>
+        <th>Priority</th>
+        <th>Title</th>
+        <th>Requester</th>
+        <th>Status</th>
+        <th>Created</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (t of tickets(); track t.id) {
+        <tr>
+          <td><span class="badge" [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
+          <td><a [routerLink]="['/tickets', t.id]">{{ t.title }}</a></td>
+          <td>{{ t.requesterName }}</td>
+          <td><span class="status" [class]="'status ' + t.status">{{ label(t.status) }}</span></td>
+          <td>{{ t.createdAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

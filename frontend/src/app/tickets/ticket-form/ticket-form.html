@@ -10,22 +10,6 @@
 
 <form [formGroup]="form" (ngSubmit)="submit()" class="form">
   <label>
-    Your name
-    <input formControlName="requesterName" autocomplete="name" />
-    @if (showError('requesterName')) {
-      <span class="field-error">Enter your name.</span>
-    }
-  </label>
-
-  <label>
-    Your email
-    <input formControlName="requesterEmail" type="email" autocomplete="email" />
-    @if (showError('requesterEmail')) {
-      <span class="field-error">Enter a valid email address.</span>
-    }
-  </label>
-
-  <label>
     Title
     <input formControlName="title" />
     @if (showError('title')) {

@@ -1,9 +1,26 @@
 <header class="topbar">
   <a routerLink="/" class="brand">Support desk</a>
-  <nav>
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Tickets</a>
-    <a routerLink="/new" routerLinkActive="active">New ticket</a>
-  </nav>
+
+  @if (auth.user(); as user) {
+    <nav>
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        {{ user.role === 'ADMIN' ? 'All tickets' : 'My tickets' }}
+      </a>
+      @if (user.role === 'USER') {
+        <a routerLink="/new" routerLinkActive="active">New ticket</a>
+      }
+    </nav>
+    <div class="account">
+      <span>{{ user.name }}</span>
+      <span class="role">{{ user.role === 'ADMIN' ? 'admin' : 'user' }}</span>
+      <button type="button" class="btn" (click)="auth.logout()">Sign out</button>
+    </div>
+  } @else {
+    <nav>
+      <a routerLink="/login" routerLinkActive="active">Sign in</a>
+      <a routerLink="/register" routerLinkActive="active">Create account</a>
+    </nav>
+  }
 </header>
 
 <main class="container">

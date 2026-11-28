@@ -32,7 +32,7 @@ public class CorsMiddleware extends OncePerRequestFilter {
             response.setHeader("Access-Control-Allow-Origin", origin);
             response.setHeader("Vary", "Origin");
             response.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,OPTIONS");
-            response.setHeader("Access-Control-Allow-Headers", "Content-Type,X-API-Key");
+            response.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
             response.setHeader("Access-Control-Expose-Headers", "X-Correlation-Id,Retry-After");
             response.setHeader("Access-Control-Max-Age", "3600");
         }

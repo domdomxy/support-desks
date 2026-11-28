@@ -15,8 +15,6 @@ export class TicketForm {
   private readonly router = inject(Router);
 
   protected readonly form = this.fb.group({
-    requesterName: ['', [Validators.required, Validators.maxLength(100)]],
-    requesterEmail: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
     title: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(120)]],
     description: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(2000)]],
   });

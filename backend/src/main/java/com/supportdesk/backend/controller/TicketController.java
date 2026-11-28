@@ -3,9 +3,12 @@ package com.supportdesk.backend.controller;
 import com.supportdesk.backend.domain.Priority;
 import com.supportdesk.backend.domain.Status;
 import com.supportdesk.backend.domain.Ticket;
+import com.supportdesk.backend.domain.TicketMessage;
+import com.supportdesk.backend.dto.CreateMessageRequest;
 import com.supportdesk.backend.dto.CreateTicketRequest;
 import com.supportdesk.backend.dto.TicketDetails;
 import com.supportdesk.backend.dto.UpdateStatusRequest;
+import com.supportdesk.backend.security.AuthUser;
 import com.supportdesk.backend.service.TicketService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** The caller comes from AuthenticationFilter (request attribute), never from the request body. */
 @RestController
 @RequestMapping("/api/tickets")
 public class TicketController {
@@ -32,23 +37,41 @@ public class TicketController {
     }
 
     @PostMapping
-    public ResponseEntity<Ticket> create(@Valid @RequestBody CreateTicketRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
+    public ResponseEntity<Ticket> create(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                                         @Valid @RequestBody CreateTicketRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(caller, request));
     }
 
     @GetMapping
-    public List<Ticket> list(@RequestParam(required = false) Status status,
+    public List<Ticket> list(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                             @RequestParam(required = false) Status status,
                              @RequestParam(required = false) Priority priority) {
-        return service.list(status, priority);
+        return service.list(caller, status, priority);
     }
 
     @GetMapping("/{id}")
-    public TicketDetails get(@PathVariable Long id) {
-        return service.details(id);
+    public TicketDetails get(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                             @PathVariable Long id) {
+        return service.details(caller, id);
     }
 
     @PatchMapping("/{id}/status")
-    public Ticket updateStatus(@PathVariable Long id, @Valid @RequestBody UpdateStatusRequest request) {
-        return service.changeStatus(id, request.status());
+    public Ticket updateStatus(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                               @PathVariable Long id,
+                               @Valid @RequestBody UpdateStatusRequest request) {
+        return service.changeStatus(caller, id, request.status());
+    }
+
+    @GetMapping("/{id}/messages")
+    public List<TicketMessage> messages(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                                        @PathVariable Long id) {
+        return service.messagesOf(caller, id);
+    }
+
+    @PostMapping("/{id}/messages")
+    public ResponseEntity<TicketMessage> addMessage(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                                                    @PathVariable Long id,
+                                                    @Valid @RequestBody CreateMessageRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.addMessage(caller, id, request));
     }
 }

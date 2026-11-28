@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from './config';
-import { CreateTicketRequest, Priority, Status, Ticket, TicketDetails } from './ticket.model';
+import { CreateTicketRequest, Priority, Status, Ticket, TicketDetails, TicketMessage } from './ticket.model';
 
 @Injectable({ providedIn: 'root' })
 export class TicketService {
@@ -25,5 +25,13 @@ export class TicketService {
 
   updateStatus(id: number, status: Status): Observable<Ticket> {
     return this.http.patch<Ticket>(`${API_URL}/tickets/${id}/status`, { status });
+  }
+
+  messages(ticketId: number): Observable<TicketMessage[]> {
+    return this.http.get<TicketMessage[]>(`${API_URL}/tickets/${ticketId}/messages`);
+  }
+
+  sendMessage(ticketId: number, body: string): Observable<TicketMessage> {
+    return this.http.post<TicketMessage>(`${API_URL}/tickets/${ticketId}/messages`, { body });
   }
 }

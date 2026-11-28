@@ -1,6 +1,8 @@
 <div class="page-head">
-  <h1>Tickets</h1>
-  <a routerLink="/new" class="btn primary">Create ticket</a>
+  <h1>{{ isAdmin() ? 'All tickets' : 'My tickets' }}</h1>
+  @if (!isAdmin()) {
+    <a routerLink="/new" class="btn primary">Create ticket</a>
+  }
 </div>
 
 <div class="filters">
@@ -27,33 +29,41 @@
 @if (error()) {
   <div class="alert error" role="alert">
     {{ error() }}
-    <button class="btn" (click)="load()">Retry</button>
+    <button type="button" class="btn" (click)="load()">Retry</button>
   </div>
 }
 
 @if (loading()) {
   <p class="muted">Loading tickets…</p>
 } @else if (!error() && tickets().length === 0) {
-  <p class="muted">No tickets match these filters. <a routerLink="/new">Create the first one.</a></p>
+  @if (isAdmin()) {
+    <p class="muted">No tickets match these filters.</p>
+  } @else {
+    <p class="muted">You have no tickets here yet. <a routerLink="/new">Create your first one.</a></p>
+  }
 } @else if (tickets().length > 0) {
   <table>
     <thead>
       <tr>
         <th>Priority</th>
         <th>Title</th>
-        <th>Requester</th>
+        @if (isAdmin()) {
+          <th class="hide-sm">Requester</th>
+        }
         <th>Status</th>
-        <th>Created</th>
+        <th class="hide-sm">Created</th>
       </tr>
     </thead>
     <tbody>
       @for (t of tickets(); track t.id) {
         <tr>
-          <td><span class="badge" [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
+          <td><span [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
           <td><a [routerLink]="['/tickets', t.id]">{{ t.title }}</a></td>
-          <td>{{ t.requesterName }}</td>
-          <td><span class="status" [class]="'status ' + t.status">{{ label(t.status) }}</span></td>
-          <td>{{ t.createdAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+          @if (isAdmin()) {
+            <td class="hide-sm">{{ t.requesterName }}</td>
+          }
+          <td><span [class]="'status ' + t.status">{{ label(t.status) }}</span></td>
+          <td class="hide-sm">{{ t.createdAt | date: 'dd MMM yyyy, HH:mm' }}</td>
         </tr>
       }
     </tbody>

@@ -1,13 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/http-error';
 import { Status, TicketDetails, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
+import { TicketMessages } from '../ticket-messages/ticket-messages';
 
 @Component({
   selector: 'app-ticket-detail',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, TicketMessages],
   templateUrl: './ticket-detail.html',
 })
 export class TicketDetail implements OnInit {
@@ -15,6 +17,7 @@ export class TicketDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly id = Number(this.route.snapshot.paramMap.get('id'));
 
+  protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly label = statusLabel;
   protected readonly details = signal<TicketDetails | null>(null);
   protected readonly error = signal<string | null>(null);

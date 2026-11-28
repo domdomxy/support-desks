@@ -1,0 +1,39 @@
+<div class="auth-card">
+  <h1>Create account</h1>
+
+  @if (error()) {
+    <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" class="form">
+    <label>
+      Full name
+      <input formControlName="name" autocomplete="name" />
+      @if (showError('name')) {
+        <span class="field-error">Enter your name.</span>
+      }
+    </label>
+
+    <label>
+      Email
+      <input formControlName="email" type="email" autocomplete="username" />
+      @if (showError('email')) {
+        <span class="field-error">Enter a valid email address.</span>
+      }
+    </label>
+
+    <label>
+      Password
+      <input formControlName="password" type="password" autocomplete="new-password" />
+      @if (showError('password')) {
+        <span class="field-error">Use at least 8 characters.</span>
+      }
+    </label>
+
+    <button type="submit" class="btn primary" [disabled]="submitting()">
+      {{ submitting() ? 'Creating account…' : 'Create account' }}
+    </button>
+  </form>
+
+  <p class="muted">Already registered? <a routerLink="/login">Sign in</a>.</p>
+</div>

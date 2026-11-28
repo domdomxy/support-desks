@@ -27,6 +27,10 @@ public class Ticket {
     @Column(nullable = false, length = 2000)
     private String description;
 
+    /** Id of the user who created the ticket. Users only ever see tickets they own. */
+    @Column(nullable = false)
+    private Long ownerId;
+
     @Column(nullable = false, length = 100)
     private String requesterName;
 
@@ -66,6 +70,9 @@ public class Ticket {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public Long getOwnerId() { return ownerId; }
+    public void setOwnerId(Long ownerId) { this.ownerId = ownerId; }
 
     public String getRequesterName() { return requesterName; }
     public void setRequesterName(String requesterName) { this.requesterName = requesterName; }

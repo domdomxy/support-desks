@@ -1,0 +1,64 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { API_URL } from '../../core/config';
+import { TicketMessages } from './ticket-messages';
+
+const session = {
+  token: 'x',
+  user: { id: 5, name: 'Amira', email: 'amira@example.com', role: 'USER' },
+};
+
+describe('TicketMessages', () => {
+  beforeEach(async () => {
+    localStorage.setItem('supportdesk.session', JSON.stringify(session));
+    await TestBed.configureTestingModule({
+      imports: [TicketMessages],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+  });
+
+  afterEach(() => localStorage.clear());
+
+  it('shows the conversation and sends a new message', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20)); // the first poll starts right away
+
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush([
+      { id: 1, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: 'Hello support', createdAt: '2026-11-28T10:00:00Z' },
+      { id: 2, ticketId: 7, authorId: 1, authorName: 'Support Admin', authorRole: 'ADMIN', body: 'We are on it', createdAt: '2026-11-28T10:05:00Z' },
+    ]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Hello support');
+    expect(root.textContent).toContain('We are on it');
+    expect(root.querySelectorAll('.message.mine').length).toBe(1);
+    expect(root.querySelectorAll('.message.theirs').length).toBe(1);
+
+    const textarea = root.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.value = 'Thanks!';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+    const post = http.expectOne(`${API_URL}/tickets/7/messages`);
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual({ body: 'Thanks!' });
+    post.flush({ id: 3, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: 'Thanks!', createdAt: '2026-11-28T10:06:00Z' });
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain('Thanks!');
+  });
+
+  it('turns off the form when the ticket is closed', () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.componentRef.setInput('closed', true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
+  });
+});

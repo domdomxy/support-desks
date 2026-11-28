@@ -3,6 +3,7 @@ package com.supportdesk.backend.exception;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
@@ -16,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Middleware #4: every error leaves the API in the same JSON shape,
+ * Every error leaves the API in the same JSON shape,
  * including the correlation id set by RequestLoggingFilter.
  */
 @RestControllerAdvice
@@ -29,9 +30,29 @@ public class GlobalExceptionHandler {
         return build(404, ex.getMessage(), null);
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    ResponseEntity<Map<String, Object>> unauthorized(UnauthorizedException ex) {
+        return build(401, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    ResponseEntity<Map<String, Object>> forbidden(ForbiddenException ex) {
+        return build(403, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    ResponseEntity<Map<String, Object>> conflict(ConflictException ex) {
+        return build(409, ex.getMessage(), null);
+    }
+
     @ExceptionHandler(InvalidTransitionException.class)
     ResponseEntity<Map<String, Object>> invalidTransition(InvalidTransitionException ex) {
         return build(409, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<Map<String, Object>> integrity(DataIntegrityViolationException ex) {
+        return build(409, "This data conflicts with an existing record", null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

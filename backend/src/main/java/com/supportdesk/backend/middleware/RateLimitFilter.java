@@ -1,5 +1,6 @@
 package com.supportdesk.backend.middleware;
 
+import com.supportdesk.backend.security.AuthUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,55 +14,88 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
- * Middleware #3: limits ticket creation per client (fixed window, in memory).
- * Over the limit -> 429 with a Retry-After header. Only POST /api/tickets is limited.
+ * Middleware #3: limits how often a client can create tickets, log in, register or post messages
+ * (fixed window, in memory). Logged-in callers are counted per user, others per IP address.
+ * Over the limit -> 429 with a Retry-After header.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 30)
 public class RateLimitFilter extends OncePerRequestFilter {
 
+    private static final Set<String> LIMITED_POSTS =
+            Set.of("/api/tickets", "/api/auth/login", "/api/auth/register");
+
+    private static final Pattern MESSAGES_PATH = Pattern.compile("/api/tickets/\\d+/messages");
+    private static final String MESSAGES_GROUP = "/api/tickets/*/messages";
+
     private final int maxRequests;
+    private final int maxMessages;
     private final long windowMs;
 
-    /** client -> [windowStartMs, requestCount] */
+    /** "group|client" -> [windowStartMs, requestCount] */
     private final Map<String, long[]> windows = new HashMap<>();
 
     public RateLimitFilter(@Value("${app.rate-limit.max-requests:10}") int maxRequests,
+                           @Value("${app.rate-limit.max-messages:30}") int maxMessages,
                            @Value("${app.rate-limit.window-seconds:60}") int windowSeconds) {
         this.maxRequests = maxRequests;
+        this.maxMessages = maxMessages;
         this.windowMs = windowSeconds * 1000L;
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !("POST".equalsIgnoreCase(request.getMethod())
-                && request.getRequestURI().equals("/api/tickets"));
+        return !"POST".equalsIgnoreCase(request.getMethod()) || groupOf(request.getRequestURI()) == null;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        long retryAfter = check(request.getRemoteAddr());
+        String group = groupOf(request.getRequestURI());
+        int limit = MESSAGES_GROUP.equals(group) ? maxMessages : maxRequests;
+
+        long retryAfter = check(group + "|" + client(request), limit);
         if (retryAfter > 0) {
             response.setHeader("Retry-After", String.valueOf(retryAfter));
-            JsonErrorWriter.write(response, 429, "Too many tickets created. Try again later");
+            JsonErrorWriter.write(response, 429, "Too many requests. Try again later");
             return;
         }
         chain.doFilter(request, response);
     }
 
+    /** Which counter a request belongs to, or null if it is not limited. */
+    private String groupOf(String uri) {
+        if (LIMITED_POSTS.contains(uri)) {
+            return uri;
+        }
+        return MESSAGES_PATH.matcher(uri).matches() ? MESSAGES_GROUP : null;
+    }
+
+    private String client(HttpServletRequest request) {
+        Object caller = request.getAttribute(AuthUser.REQUEST_ATTRIBUTE);
+        if (caller instanceof AuthUser user) {
+            return "user:" + user.id();
+        }
+        return "ip:" + request.getRemoteAddr();
+    }
+
     /** Returns 0 if the request is allowed, otherwise the seconds to wait. */
-    private synchronized long check(String client) {
+    private synchronized long check(String key, int limit) {
         long now = System.currentTimeMillis();
-        long[] window = windows.get(client);
+        if (windows.size() > 1000) {
+            windows.values().removeIf(w -> now - w[0] >= windowMs);
+        }
+        long[] window = windows.get(key);
         if (window == null || now - window[0] >= windowMs) {
-            windows.put(client, new long[]{now, 1});
+            windows.put(key, new long[]{now, 1});
             return 0;
         }
-        if (window[1] < maxRequests) {
+        if (window[1] < limit) {
             window[1]++;
             return 0;
         }

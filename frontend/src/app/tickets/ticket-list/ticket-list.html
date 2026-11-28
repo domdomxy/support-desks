@@ -1,9 +1,12 @@
 <div class="page-head">
   <div>
     <h1>{{ archivedView() ? 'Archived tickets' : isAdmin() ? 'All tickets' : 'My tickets' }}</h1>
-    @if (!loading() && !error()) {
-      <p class="muted">{{ totalItems() }} {{ totalItems() === 1 ? 'ticket' : 'tickets' }}</p>
-    }
+    <!-- always in the page, so the heading keeps its height while the first answer loads -->
+    <p class="muted count">
+      @if (loaded() && !error()) {
+        {{ totalItems() }} {{ totalItems() === 1 ? 'ticket' : 'tickets' }}
+      }
+    </p>
   </div>
   @if (!isAdmin()) {
     <button type="button" class="btn primary" (click)="openCreate()">+ Create ticket</button>
@@ -72,9 +75,14 @@
   <div class="alert error" role="alert">{{ actionError() }}</div>
 }
 
-@if (loading()) {
-  <p class="muted" role="status">Loading tickets…</p>
-} @else if (!error() && tickets().length === 0) {
+@if (!loaded() && loading()) {
+  <div class="table-wrap skeleton" role="status" aria-busy="true">
+    <span class="sr-only">Loading tickets…</span>
+    @for (n of placeholderRows; track n) {
+      <div class="skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    }
+  </div>
+} @else if (loaded() && !error() && tickets().length === 0) {
   <div class="empty">
     <span class="empty-icon" aria-hidden="true">✓</span>
     @if (filtered()) {
@@ -95,7 +103,7 @@
     }
   </div>
 } @else if (tickets().length > 0) {
-  <div class="table-wrap">
+  <div class="table-wrap" [class.refreshing]="loading()" [attr.aria-busy]="loading()">
     <table>
       <thead>
         <tr>

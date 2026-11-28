@@ -303,4 +303,65 @@ describe('TicketList', () => {
     http.match(`${API_URL}/categories`);
     expect(root.querySelector('[role="dialog"]')).not.toBeNull();
   });
+
+  it('shows placeholder rows on the first load only, with the heading keeping its place', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TicketList],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    localStorage.setItem(
+      'supportdesk.session',
+      JSON.stringify({ token: 'x', user: { id: 5, name: 'Amira', email: 'amira@example.com', role: 'USER' } }),
+    );
+    const fixture = TestBed.createComponent(TicketList);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('.skeleton-row').length).toBeGreaterThan(0);
+    expect(root.querySelector('.count')).not.toBeNull(); // the line under the title exists even before the count is known
+
+    const http = TestBed.inject(HttpTestingController);
+    http.match(`${API_URL}/categories`);
+    tickets(http).flush(pageOf([ticket(1)]));
+    fixture.detectChanges();
+    expect(root.querySelector('.skeleton-row')).toBeNull();
+    expect(root.querySelector('.count')?.textContent).toContain('1 ticket');
+  });
+
+  it('keeps the rows and the count on screen while a new filter loads', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1), ticket(2)]));
+
+    const select = root.querySelectorAll('select')[0] as HTMLSelectElement;
+    select.value = 'RESOLVED';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // the answer has not arrived: the old rows are still there, dimmed, and nothing was swapped for "Loading"
+    expect(root.querySelectorAll('tbody tr').length).toBe(2);
+    expect(root.querySelector('.table-wrap.refreshing')).not.toBeNull();
+    expect(root.querySelector('.skeleton-row')).toBeNull();
+    expect(root.querySelector('.count')?.textContent).toContain('2 tickets');
+
+    tickets(http, { status: 'RESOLVED' }).flush(pageOf([ticket(2)]));
+    fixture.detectChanges();
+    expect(root.querySelectorAll('tbody tr').length).toBe(1);
+    expect(root.querySelector('.table-wrap.refreshing')).toBeNull();
+  });
+
+  it('drops a request that a newer choice has made pointless', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1)]));
+    const select = root.querySelectorAll('select')[0] as HTMLSelectElement;
+
+    select.value = 'NEW';
+    select.dispatchEvent(new Event('change'));
+    select.value = 'RESOLVED';
+    select.dispatchEvent(new Event('change'));
+
+    const [older, newer] = http.match((r) => r.url === `${API_URL}/tickets`);
+    expect(older.cancelled).toBe(true);
+    expect(newer.cancelled).toBe(false);
+    newer.flush(pageOf([ticket(9)]));
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Ticket 9');
+  });
 });

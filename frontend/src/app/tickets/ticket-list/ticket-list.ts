@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable, Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Observable, Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { CategoryService } from '../../core/category.service';
 import { ChatDockService } from '../../core/chat-dock.service';
@@ -46,7 +46,11 @@ export class TicketList implements OnInit {
 
   protected readonly categories = signal<Category[]>([]);
   protected readonly tickets = signal<Ticket[]>([]);
+  /** True while a request is on its way. */
   protected readonly loading = signal(true);
+  /** True once the first answer has arrived. From then on the rows stay on screen while a new answer loads. */
+  protected readonly loaded = signal(false);
+  protected readonly placeholderRows = [1, 2, 3, 4, 5];
   protected readonly error = signal<string | null>(null);
 
   /** Look at the archive (users: their own, admins: the admins') instead of the active tickets. */
@@ -82,6 +86,7 @@ export class TicketList implements OnInit {
   private status: Status | '' = '';
   private priority: Priority | '' = '';
   private categoryId: number | '' = '';
+  private request?: Subscription;
 
   constructor() {
     // Search as you type, but wait for a short pause so every key press is not a request.
@@ -170,7 +175,9 @@ export class TicketList implements OnInit {
   /** `quiet` refreshes the list without swapping it for "Loading…" (after archiving or deleting). */
   protected load(quiet = false): void {
     if (!quiet) this.loading.set(true);
-    this.api
+    // A newer choice makes the older request pointless, and its late answer must not replace the newer one.
+    this.request?.unsubscribe();
+    this.request = this.api
       .list({
         status: this.status,
         priority: this.priority,
@@ -188,6 +195,7 @@ export class TicketList implements OnInit {
           this.totalPages.set(result.totalPages);
           this.filtered.set(!!(this.status || this.priority || this.categoryId !== '' || this.searchTerm()));
           this.error.set(null);
+          this.loaded.set(true);
           this.loading.set(false);
         },
         error: (err) => {

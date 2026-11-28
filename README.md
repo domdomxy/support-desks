@@ -107,6 +107,19 @@ Nobody is notified about their own actions, and everyone sees only their own not
 "Has the conversation open" means the person's page or chat window asked for that ticket's messages within the
 last 12 seconds (`PresenceTracker`, in memory). Opening a conversation also marks its "new message" notifications as seen.
 
+### Automated messages
+
+The conversation of a ticket gets a message from the system itself at two moments:
+
+| Moment | Message |
+|---|---|
+| The ticket is created | A confirmation that support received it and will reply |
+| An admin closes the ticket | A note that it is closed, and that a new ticket can be created if needed |
+
+They are stored like any other message (`automated: true`, author "Support desk") and shown as a centered notice in
+both the ticket page and the chat window. They do not create notifications of their own: creating and closing a
+ticket already notify the right people. Tickets created before this feature have no confirmation message.
+
 ### Demo accounts
 
 | Role | Email | Password |
@@ -156,7 +169,7 @@ npm install
 ng serve
 ```
 
-The admin account and two demo users with a few tickets are created at startup.
+The admin account is created at startup if it does not exist. The two demo users with a few tickets are created once, on an empty database.
 
 ## Try the middleware
 
@@ -185,7 +198,7 @@ A NEW ticket cannot jump to RESOLVED (409). More than 10 logins or ticket creati
 
 - The JWT code is hand-written to keep the project dependency-free and the middleware visible. A production system would use Spring Security.
 - The token is kept in `localStorage`, so it survives a refresh but could be read by injected script. Keep the app free of XSS.
-- The database is in memory, so data resets on restart. Swap H2 for PostgreSQL by changing the datasource properties and the driver dependency.
+- The H2 database is stored in a file (`backend/data/`, not committed), so users and tickets survive a restart. To start again from nothing, stop the backend and delete that folder. If you change an entity in a way that cannot be applied to existing rows (for example a new required column), delete the folder too, or move to a real migration tool. Swap H2 for PostgreSQL by changing the datasource properties and the driver dependency.
 - The rate limiter keeps counters in memory and per server instance.
 
 ## Ideas for next steps

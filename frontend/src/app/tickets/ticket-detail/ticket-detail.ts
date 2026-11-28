@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { ConversationService } from '../../core/conversation.service';
 import { highlight } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
 import { STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
@@ -15,6 +16,7 @@ import { TicketMessages } from '../ticket-messages/ticket-messages';
 })
 export class TicketDetail implements OnInit {
   private readonly api = inject(TicketService);
+  private readonly conversations = inject(ConversationService);
   private readonly route = inject(ActivatedRoute);
   private readonly id = Number(this.route.snapshot.paramMap.get('id'));
 
@@ -46,6 +48,7 @@ export class TicketDetail implements OnInit {
       next: () => {
         this.busy.set(false);
         this.load();
+        this.conversations.refresh(this.id); // closing adds an automated message: show it now, not at the next poll
       },
       error: (err) => {
         this.busy.set(false);

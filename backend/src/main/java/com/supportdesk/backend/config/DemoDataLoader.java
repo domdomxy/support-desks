@@ -15,12 +15,14 @@ import org.springframework.stereotype.Component;
 /**
  * Creates two demo users with a few tickets each, so both views have content.
  * Both accounts use the password "Password123!". Disable with app.seed-demo-data=false.
+ * The database survives restarts, so this only runs once: when the demo users already exist it does nothing.
  */
 @Component
 @ConditionalOnProperty(name = "app.seed-demo-data", havingValue = "true")
 public class DemoDataLoader implements CommandLineRunner {
 
     private static final String DEMO_PASSWORD = "Password123!";
+    private static final String FIRST_DEMO_EMAIL = "amira@example.com";
 
     private final UserRepository users;
     private final PasswordHasher hasher;
@@ -37,7 +39,11 @@ public class DemoDataLoader implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        AuthUser amira = demoUser("Amira Ben Salah", "amira@example.com");
+        if (users.existsByEmail(FIRST_DEMO_EMAIL)) {
+            return; // seeded on an earlier start
+        }
+
+        AuthUser amira = demoUser("Amira Ben Salah", FIRST_DEMO_EMAIL);
         AuthUser youssef = demoUser("Youssef Trabelsi", "youssef@example.com");
 
         tickets.create(amira, new CreateTicketRequest(

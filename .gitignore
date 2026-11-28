@@ -8,6 +8,12 @@ node_modules/
 dist/
 .angular/
 
+# Local database (H2 files)
+backend/data/
+/data/
+*.mv.db
+*.trace.db
+
 # IDEs
 .idea/
 .vscode/

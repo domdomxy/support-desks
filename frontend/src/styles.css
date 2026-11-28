@@ -81,6 +81,8 @@
 
 * { box-sizing: border-box; }
 
+html { scrollbar-gutter: stable; }
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -737,6 +739,29 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   border-right: 3px solid var(--accent);
 }
+/* A message from the system: a notice in the middle of the thread, not part of the back and forth. */
+.message.automated {
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  gap: 0.15rem;
+  max-width: 92%;
+  padding: 0.55rem 0.9rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: center;
+}
+.message.automated header { justify-content: center; }
+.message.automated p { color: var(--muted); }
+.automated-tag {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .message header { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.88rem; }
 .message header .muted { font-family: var(--font-mono); font-size: 0.74rem; }
 .message p { margin: 0.2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1023,6 +1048,46 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   .chat-dock { width: calc(100vw - 1rem); }
   .notif-panel { position: fixed; left: 0.5rem; right: 0.5rem; top: 4rem; width: auto; }
 }
+
+/* ---------- Motion ---------- */
+/* Small and quick. Only opacity and transforms move, so nothing pushes the layout around.
+   The reduced-motion rule at the end of this file switches all of it off. */
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+@keyframes dock-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* A new page fades in. Opacity only: a transform would trap the position: fixed panels inside the page. */
+router-outlet + * { animation: fade-in 0.22s ease-out; }
+
+.alert, .empty, tbody tr { animation: fade-in 0.2s ease-out; }
+.notif-panel, .account-panel { transform-origin: top right; animation: pop-in 0.14s ease-out; }
+.chat-dock { animation: dock-in 0.2s ease-out; }
+
+/* The list keeps its rows while the next answer loads, and dims them a little instead of vanishing. */
+.page-head p.count { min-height: 1.55em; }
+.table-wrap { transition: opacity 0.15s; }
+.table-wrap.refreshing { opacity: 0.55; pointer-events: none; transition-delay: 0.12s; } /* quick answers never flash */
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) 8rem 6rem;
+  gap: 1.5rem;
+  align-items: center;
+  min-height: 3.4rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.skeleton-row:last-child { border-bottom: 0; }
+.skeleton-row span {
+  height: 0.85rem;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--line) 25%, var(--card-soft) 50%, var(--line) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+.skeleton-row span:nth-child(2) { width: 70%; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

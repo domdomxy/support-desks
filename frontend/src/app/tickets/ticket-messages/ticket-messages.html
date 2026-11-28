@@ -27,19 +27,29 @@
     }
 
     @for (m of visible(); track m.id) {
-      <article [class]="'message ' + (m.authorId === me()?.id ? 'mine' : 'theirs')">
-        <span class="avatar sm" aria-hidden="true">{{ m.authorName.charAt(0) }}</span>
-        <div class="bubble">
+      @if (m.automated) {
+        <article class="message automated">
           <header>
-            <strong>@for (s of highlight(m.authorName, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</strong>
-            @if (m.authorRole === 'ADMIN') {
-              <span class="role">admin</span>
-            }
+            <span class="automated-tag">Automated message</span>
             <span class="muted">{{ m.createdAt | date: 'dd MMM, HH:mm' }}</span>
           </header>
           <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
-        </div>
-      </article>
+        </article>
+      } @else {
+        <article [class]="'message ' + (m.authorId === me()?.id ? 'mine' : 'theirs')">
+          <span class="avatar sm" aria-hidden="true">{{ m.authorName.charAt(0) }}</span>
+          <div class="bubble">
+            <header>
+              <strong>@for (s of highlight(m.authorName, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</strong>
+              @if (m.authorRole === 'ADMIN') {
+                <span class="role">admin</span>
+              }
+              <span class="muted">{{ m.createdAt | date: 'dd MMM, HH:mm' }}</span>
+            </header>
+            <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
+          </div>
+        </article>
+      }
     }
   </div>
 

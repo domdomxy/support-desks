@@ -26,6 +26,12 @@ function mergeById(current: TicketMessage[], incoming: TicketMessage[]): TicketM
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
+/** Takes new messages into the shared list; the list is only replaced when something is really new. */
+function absorb(messages: WritableSignal<TicketMessage[]>, incoming: TicketMessage[]): void {
+  const merged = mergeById(messages(), incoming);
+  if (merged.length !== messages().length) messages.set(merged);
+}
+
 /**
  * One shared copy of each open conversation.
  *
@@ -59,6 +65,19 @@ export class ConversationService {
     }
   }
 
+  /**
+   * Asks for the newest messages right now instead of waiting for the next poll. For when something has just
+   * happened to the ticket that the system answers with a message of its own (it was closed).
+   */
+  refresh(ticketId: number): void {
+    const channel = this.channels.get(ticketId);
+    if (!channel) return;
+    this.api.messages(ticketId).subscribe({
+      next: (list) => absorb(channel.messages, list),
+      error: () => undefined, // the poll will try again
+    });
+  }
+
   /** Sends a message and puts it straight into the shared list, so every open view shows it. */
   send(ticketId: number, body: string): Observable<TicketMessage> {
     return this.api.sendMessage(ticketId, body).pipe(
@@ -86,8 +105,7 @@ export class ConversationService {
       )
       .subscribe((list) => {
         error.set(null);
-        const merged = mergeById(messages(), list);
-        if (merged.length !== messages().length) messages.set(merged);
+        absorb(messages, list);
       });
 
     return { messages, error, watchers: 0, poll };

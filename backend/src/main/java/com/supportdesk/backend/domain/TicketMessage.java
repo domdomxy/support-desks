@@ -9,10 +9,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
 
-/** One message in the conversation between a ticket's owner and an admin. */
+/**
+ * One message in the conversation between a ticket's owner and an admin.
+ * An automated message is written by the system itself (when a ticket is created or closed): it has no real
+ * author, so its author fields hold fixed values that no account can have, and {@code automated} is true.
+ */
 @Entity
 @Table(name = "ticket_messages")
 public class TicketMessage {
@@ -38,8 +43,17 @@ public class TicketMessage {
     @Column(nullable = false, length = 2000)
     private String body;
 
+    /** True for messages the system wrote. The default keeps the rows from before this column existed valid. */
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean automated;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
+    /** Real account ids start at 1, so this never belongs to anyone. */
+    private static final long SYSTEM_AUTHOR_ID = 0L;
+    private static final String SYSTEM_AUTHOR_NAME = "Support desk";
 
     protected TicketMessage() {
         // required by JPA
@@ -53,6 +67,18 @@ public class TicketMessage {
         this.body = body;
     }
 
+    /** A message from the system, shown to everyone in the conversation as automated. */
+    public static TicketMessage automated(Long ticketId, String body) {
+        TicketMessage message = new TicketMessage();
+        message.ticketId = ticketId;
+        message.authorId = SYSTEM_AUTHOR_ID;
+        message.authorName = SYSTEM_AUTHOR_NAME;
+        message.authorRole = Role.ADMIN; // it speaks for support
+        message.body = body;
+        message.automated = true;
+        return message;
+    }
+
     @PrePersist
     void onCreate() {
         this.createdAt = Instant.now();
@@ -64,5 +90,6 @@ public class TicketMessage {
     public String getAuthorName() { return authorName; }
     public Role getAuthorRole() { return authorRole; }
     public String getBody() { return body; }
+    public boolean isAutomated() { return automated; }
     public Instant getCreatedAt() { return createdAt; }
 }

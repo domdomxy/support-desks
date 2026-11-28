@@ -41,6 +41,12 @@ public class TicketService {
 
     private static final int MAX_PAGE_SIZE = 100;
 
+    /** Posted in every new ticket's conversation, and when a ticket is closed. */
+    static final String RECEIVED_TEXT = "Thanks for contacting support. We have received your ticket and a member of the team "
+            + "will reply here as soon as possible. You can add more details at any time.";
+    static final String CLOSED_TEXT = "Support has closed this ticket. If the problem comes back or you have a new question, "
+            + "please create a new ticket.";
+
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
     private final UserRepository users;
@@ -89,6 +95,7 @@ public class TicketService {
         audit.record(saved.getId(), "CREATED",
                 "Ticket created in category " + saved.getCategory().getName()
                         + ", priority set to " + saved.getPriority() + " automatically");
+        messages.save(TicketMessage.automated(saved.getId(), RECEIVED_TEXT)); // no notification: the ticket itself notifies
         notifications.notifyAdmins(saved, NotificationType.TICKET_CREATED,
                 "New ticket " + quoted(saved) + " from " + saved.getRequesterName());
         return saved;
@@ -166,6 +173,9 @@ public class TicketService {
         ticket.setStatus(next);
         Ticket saved = tickets.save(ticket);
         audit.record(id, "STATUS_CHANGED", previous + " -> " + next + " by admin");
+        if (next == Status.CLOSED) {
+            messages.save(TicketMessage.automated(id, CLOSED_TEXT)); // the status change below already notifies
+        }
         if (!saved.isDeletedByOwner()) {
             notifications.notifyUser(saved.getOwnerId(), saved, NotificationType.STATUS_CHANGED,
                     "Ticket " + quoted(saved) + " moved to " + next.name().replace('_', ' ').toLowerCase());

@@ -12,6 +12,7 @@ const message = (id: number, body: string): TicketMessage => ({
   authorName: 'Amira',
   authorRole: 'USER',
   body,
+  automated: false,
   createdAt: '2026-11-28T10:00:00Z',
 });
 
@@ -74,5 +75,23 @@ describe('ConversationService', () => {
     service.unwatch(7);
     await new Promise((r) => setTimeout(r, 20));
     http.expectNone(`${API_URL}/tickets/7/messages`);
+  });
+
+  it('asks for the newest messages right away when told something happened, and adds only the new ones', async () => {
+    const view = service.watch(7);
+    await new Promise((r) => setTimeout(r, 20));
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush([message(1, 'Hello')]);
+
+    service.refresh(7);
+    http
+      .expectOne(`${API_URL}/tickets/7/messages`)
+      .flush([message(1, 'Hello'), { ...message(2, 'Support has closed this ticket.'), automated: true }]);
+
+    expect(view.messages().map((m) => m.body)).toEqual(['Hello', 'Support has closed this ticket.']);
+
+    service.refresh(99); // nobody has that conversation open: nothing is requested
+    http.expectNone(`${API_URL}/tickets/99/messages`);
+
+    service.unwatch(7);
   });
 });

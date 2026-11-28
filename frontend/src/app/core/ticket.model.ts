@@ -57,6 +57,8 @@ export interface TicketMessage {
   authorName: string;
   authorRole: Role;
   body: string;
+  /** Written by the system (when the ticket was created or closed), not by a person. */
+  automated: boolean;
   createdAt: string;
 }
 

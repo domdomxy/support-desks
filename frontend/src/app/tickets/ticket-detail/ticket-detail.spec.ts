@@ -7,7 +7,7 @@ import { API_URL } from '../../core/config';
 import { Status, TicketDetails } from '../../core/ticket.model';
 import { TicketDetail } from './ticket-detail';
 
-function details(status: Status): TicketDetails {
+function details(status: Status, allowedTransitions: Status[] = []): TicketDetails {
   const now = new Date().toISOString();
   return {
     ticket: {
@@ -16,14 +16,14 @@ function details(status: Status): TicketDetails {
       priority: 'CRITICAL', status, archivedByOwner: false, archivedByAdmin: false, deletedByOwner: false, createdAt: now, updatedAt: now,
     },
     history: [],
-    allowedTransitions: [],
+    allowedTransitions,
   };
 }
 
-async function setup(status: Status) {
+async function open(status: Status, role: 'USER' | 'ADMIN' = 'USER', allowed: Status[] = []) {
   localStorage.setItem(
     'supportdesk.session',
-    JSON.stringify({ token: 'x', user: { id: 5, name: 'Amira', email: 'amira@example.com', role: 'USER' } }),
+    JSON.stringify({ token: 'x', user: { id: 5, name: 'Amira', email: 'amira@example.com', role } }),
   );
   await TestBed.configureTestingModule({
     imports: [TicketDetail],
@@ -38,11 +38,15 @@ async function setup(status: Status) {
   const fixture = TestBed.createComponent(TicketDetail);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne(`${API_URL}/tickets/14`).flush(details(status));
+  http.expectOne(`${API_URL}/tickets/14`).flush(details(status, allowed));
   fixture.detectChanges();
   http.match(`${API_URL}/tickets/14/messages`).forEach((r) => r.flush([]));
   fixture.detectChanges();
-  return fixture.nativeElement as HTMLElement;
+  return { fixture, http, root: fixture.nativeElement as HTMLElement };
+}
+
+async function setup(status: Status) {
+  return (await open(status)).root;
 }
 
 describe('TicketDetail status track', () => {
@@ -82,5 +86,21 @@ describe('TicketDetail status track', () => {
     expect(root.querySelector('.description mark')?.textContent).toBe('Timeouts');
     expect(root.querySelector('.search-status')?.textContent).toContain('matching “timeouts”');
     TestBed.inject(HttpTestingController).match(() => true);
+  });
+
+  it('fetches the conversation again after a status change, so an automated message shows at once', async () => {
+    const { fixture, http, root } = await open('RESOLVED', 'ADMIN', ['CLOSED']);
+
+    const close = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('Move to closed'));
+    (close as HTMLButtonElement).click();
+    http.expectOne({ method: 'PATCH', url: `${API_URL}/tickets/14/status` }).flush(details('CLOSED').ticket);
+    http.expectOne(`${API_URL}/tickets/14`).flush(details('CLOSED'));
+
+    // closing makes the server add an automated message: it is asked for now, not at the next poll
+    http.expectOne(`${API_URL}/tickets/14/messages`).flush([
+      { id: 9, ticketId: 14, authorId: 0, authorName: 'Support desk', authorRole: 'ADMIN', body: 'Support has closed this ticket.', automated: true, createdAt: new Date().toISOString() },
+    ]);
+    fixture.detectChanges();
+    expect(root.querySelector('.message.automated')?.textContent).toContain('Support has closed this ticket.');
   });
 });

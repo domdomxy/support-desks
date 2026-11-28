@@ -90,4 +90,24 @@ describe('TicketMessages', () => {
     fixture.detectChanges();
     expect(root.querySelectorAll('.message').length).toBe(3);
   });
+
+  it('shows an automated message as a notice in the middle, not as somebody\'s bubble', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    TestBed.inject(HttpTestingController).expectOne(`${API_URL}/tickets/7/messages`).flush([
+      { id: 1, ticketId: 7, authorId: 0, authorName: 'Support desk', authorRole: 'ADMIN', body: 'Thanks for contacting support.', automated: true, createdAt: '2026-11-28T10:00:00Z' },
+      { id: 2, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: 'Hello', automated: false, createdAt: '2026-11-28T10:01:00Z' },
+    ]);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const notice = root.querySelector('.message.automated') as HTMLElement;
+    expect(notice.textContent).toContain('Automated message');
+    expect(notice.textContent).toContain('Thanks for contacting support.');
+    expect(notice.querySelector('.role')).toBeNull(); // it is not a person, so no "admin" tag
+    expect(notice.querySelector('.avatar')).toBeNull();
+    expect(root.querySelectorAll('.message.mine, .message.theirs').length).toBe(1); // only Amira's own message
+  });
 });

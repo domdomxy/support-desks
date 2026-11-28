@@ -170,9 +170,7 @@ public class TicketService {
                            String search, String sort, int page, int size) {
         List<Ticket> visible = caller.isAdmin()
                 ? tickets.findAll(NEWEST_FIRST).stream()
-                        .filter(t -> archived
-                                ? (t.isArchivedByAdmin() || t.getStatus() == Status.CLOSED)
-                                : (!t.isArchivedByAdmin() && t.getStatus() != Status.CLOSED))
+                        .filter(t -> archived == inAdminArchive(t))
                         .toList()
                 : tickets.findByOwnerId(caller.id(), NEWEST_FIRST).stream()
                         .filter(t -> !t.isDeletedByOwner())
@@ -219,6 +217,14 @@ public class TicketService {
                 .thenComparing(newest);
     }
 
+    /**
+     * What puts a ticket in the admins' archive: an admin archived it, it is closed, or its requester deleted it.
+     * The last one is a rule, not only a flag, so tickets deleted before the flag was set on deletion count too.
+     */
+    private static boolean inAdminArchive(Ticket ticket) {
+        return ticket.isArchivedByAdmin() || ticket.isDeletedByOwner() || ticket.getStatus() == Status.CLOSED;
+    }
+
     private static boolean matches(Ticket ticket, String needle) {
         return contains(ticket.getTitle(), needle)
                 || contains(ticket.getDescription(), needle)
@@ -235,7 +241,9 @@ public class TicketService {
     @Transactional(readOnly = true)
     public TicketDetails details(AuthUser caller, Long id) {
         Ticket ticket = findVisible(caller, id);
-        List<Status> allowed = caller.isAdmin() ? workflow.allowedFrom(ticket.getStatus()) : List.of();
+        List<Status> allowed = caller.isAdmin() && !ticket.isDeletedByOwner()
+                ? workflow.allowedFrom(ticket.getStatus())
+                : List.of();
         // an admin's own archiving is housekeeping: only admins see it in the history
         List<TicketHistory> history = audit.historyOf(id).stream()
                 .filter(h -> caller.isAdmin() || !h.getAction().startsWith("ADMIN_"))
@@ -249,6 +257,7 @@ public class TicketService {
             throw new ForbiddenException("Only admins can change a ticket's status");
         }
         Ticket ticket = findVisible(caller, id);
+        requireNotDeleted(ticket);
         Status previous = ticket.getStatus();
         workflow.validate(previous, next);
 
@@ -280,6 +289,7 @@ public class TicketService {
             throw new ForbiddenException("Only admins can change a ticket's priority");
         }
         Ticket ticket = findVisible(caller, id);
+        requireNotDeleted(ticket);
         if (ticket.getStatus() == Status.CLOSED) {
             throw new ConflictException("Closed tickets cannot change priority");
         }
@@ -301,6 +311,7 @@ public class TicketService {
     @Transactional
     public Ticket archive(AuthUser caller, Long id, boolean archived) {
         Ticket ticket = findVisible(caller, id);
+        requireNotDeleted(ticket); // only an admin can get this far with a deleted ticket
         if (!archived && ticket.getStatus() == Status.CLOSED) {
             throw new ConflictException("Closed tickets stay in the archive");
         }
@@ -327,15 +338,18 @@ public class TicketService {
     }
 
     /**
-     * Owner only: removes the ticket from the owner's side. It is kept for the admins,
-     * who see that the requester deleted it, and the owner is no longer notified about it.
+     * Owner only: removes the ticket from the owner's side, and the owner is no longer notified about it.
+     * The admins keep it, but only to read: it moves to their archive by itself, and nothing about it can be
+     * changed any more (status, priority, archiving, messages).
      */
     @Transactional
     public void deleteForOwner(AuthUser caller, Long id) {
         Ticket ticket = findOwned(caller, id, "delete");
         ticket.setDeletedByOwner(true);
+        ticket.setArchivedByAdmin(true);
         tickets.save(ticket);
-        audit.record(id, "DELETED_BY_OWNER", "Deleted from the requester's list by the requester");
+        audit.record(id, "DELETED_BY_OWNER",
+                "Deleted by the requester. Moved to the admins' archive, where it is read-only");
     }
 
     /**
@@ -386,6 +400,7 @@ public class TicketService {
 
     private TicketMessage saveMessage(AuthUser caller, Long ticketId, String body, List<MultipartFile> files) {
         Ticket ticket = findVisible(caller, ticketId);
+        requireNotDeleted(ticket);
         if (ticket.getStatus() == Status.CLOSED) {
             throw new ConflictException("This ticket is closed, so no new messages can be added");
         }
@@ -494,6 +509,13 @@ public class TicketService {
         String ext = filename.substring(dot + 1).toLowerCase(Locale.ROOT);
         if (BLOCKED_EXTENSIONS.contains(ext)) {
             throw new IllegalArgumentException("File type ." + ext + " is not allowed for security reasons");
+        }
+    }
+
+    /** A ticket its requester deleted stays readable for the admins, but nobody can act on it any more. */
+    private static void requireNotDeleted(Ticket ticket) {
+        if (ticket.isDeletedByOwner()) {
+            throw new ConflictException("The requester deleted this ticket, so it is read-only");
         }
     }
 

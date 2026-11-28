@@ -177,6 +177,8 @@
 
   @if (closed()) {
     <p class="muted">This ticket is closed, so new messages are turned off.</p>
+  } @else if (deleted()) {
+    <p class="muted">The requester deleted this ticket, so it is read-only.</p>
   } @else {
     @if (pendingFiles().length > 0) {
       <div class="pending-attachments" aria-label="Selected attachments">

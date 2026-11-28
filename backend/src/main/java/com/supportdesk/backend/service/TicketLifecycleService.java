@@ -23,6 +23,7 @@ import java.util.List;
  * 1. Unreviewed NEW tickets past the SLA escalate priority and alert admins.
  * 2. Idle IN_PROGRESS tickets waiting on the requester auto-resolve (and reopen if the requester replies).
  * 3. Idle RESOLVED tickets auto-close and move to the archive out of the active queue.
+ * Tickets that their requester deleted are left alone: admins can only read them.
  */
 @Service
 public class TicketLifecycleService {
@@ -89,8 +90,8 @@ public class TicketLifecycleService {
 
         for (Ticket ticket : tickets.findByStatusIn(OPEN_STATUSES)) {
             Instant lastActivity = ticket.getLastActivityAt();
-            if (lastActivity == null) {
-                continue;
+            if (lastActivity == null || ticket.isDeletedByOwner()) {
+                continue; // a ticket its requester deleted is frozen: nothing escalates, resolves or closes it
             }
             switch (ticket.getStatus()) {
                 case NEW -> handleStaleNew(ticket, now, lastActivity, newThreshold);

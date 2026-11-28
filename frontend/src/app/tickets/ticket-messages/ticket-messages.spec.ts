@@ -62,6 +62,16 @@ describe('TicketMessages', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
   });
 
+  it('turns off the form when the requester deleted the ticket', () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.componentRef.setInput('deleted', true);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('form')).toBeNull();
+    expect(root.textContent).toContain('The requester deleted this ticket, so it is read-only.');
+  });
+
   it('shows only the messages that match a search, and marks the match', async () => {
     const fixture = TestBed.createComponent(TicketMessages);
     fixture.componentRef.setInput('ticketId', 7);

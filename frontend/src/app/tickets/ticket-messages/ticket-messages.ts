@@ -35,6 +35,8 @@ export class TicketMessages {
 
   readonly ticketId = input.required<number>();
   readonly closed = input(false);
+  /** The requester deleted the ticket: an admin can read the conversation but not write in it. */
+  readonly deleted = input(false);
   /** Compact layout for the chat window: no card, no heading, a one-row composer. */
   readonly compact = input(false);
   /** A search from the ticket page: only the messages that contain it are shown, with the match marked. */

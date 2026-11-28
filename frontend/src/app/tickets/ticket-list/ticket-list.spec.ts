@@ -85,14 +85,44 @@ describe('TicketList', () => {
   });
 
   it('lets an admin open a row and archive it, but not delete it', async () => {
-    const { fixture, root } = await setup('ADMIN', pageOf([ticket(1, { deletedByOwner: true })]));
-    expect(root.textContent).toContain('Deleted by requester');
+    const { fixture, root } = await setup('ADMIN', pageOf([ticket(1)]));
 
     click(root, 'button.expand');
     fixture.detectChanges();
     expect(root.textContent).toContain('Description of ticket 1');
     expect(buttonWithText(root, 'Archive')).toBeDefined();
     expect(buttonWithText(root, 'Delete')).toBeUndefined();
+  });
+
+  it('gives an admin nothing to do on a ticket its requester deleted, but still lets them read it', async () => {
+    const deleted = ticket(1, { deletedByOwner: true, archivedByAdmin: true });
+    const { fixture, root } = await setup('ADMIN', pageOf([deleted]));
+    expect(root.textContent).toContain('Deleted by requester');
+
+    click(root, 'button.expand');
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain('Description of ticket 1');
+    expect(root.textContent).toContain('read-only');
+    expect(buttonWithText(root, 'Archive')).toBeUndefined();
+    expect(buttonWithText(root, 'Unarchive')).toBeUndefined();
+    expect(buttonWithText(root, 'Delete')).toBeUndefined();
+    expect(root.querySelector('.chat-cell button')).not.toBeNull(); // the conversation can still be opened to read
+  });
+
+  it('does not ask for a reply, or call a deleted ticket overdue', async () => {
+    const deleted = ticket(1, {
+      deletedByOwner: true,
+      archivedByAdmin: true,
+      awaitingAdminReply: true,
+      escalatedAt: '2026-11-27T10:00:00Z',
+    });
+    const { root } = await setup('ADMIN', pageOf([deleted, ticket(2, { awaitingAdminReply: true })]));
+
+    const rows = root.querySelectorAll('tbody tr');
+    expect(rows[0].textContent).not.toContain('Needs reply');
+    expect(rows[0].textContent).not.toContain('Overdue');
+    expect(rows[1].textContent).toContain('Needs reply'); // an ordinary ticket still does
   });
 
   it('lets an admin archive a ticket into the admins\' archive and asks the server again', async () => {

@@ -17,6 +17,9 @@
           <span [class]="'badge ' + d.ticket.priority">{{ d.ticket.priority.toLowerCase() }} priority</span>
           <span [class]="'status ' + d.ticket.status">{{ label(d.ticket.status) }}</span>
           <span class="chip">{{ categoryLabel(d.ticket.category) }}</span>
+          @if (d.ticket.deletedByOwner) {
+            <span class="chip warn">Deleted by requester</span>
+          }
         </div>
 
         <ol class="status-track" aria-label="Ticket progress">
@@ -48,7 +51,12 @@
     </div>
 
     <div class="ticket-center">
-      <app-ticket-messages [ticketId]="d.ticket.id" [closed]="d.ticket.status === 'CLOSED'" [query]="search()" />
+      <app-ticket-messages
+        [ticketId]="d.ticket.id"
+        [closed]="d.ticket.status === 'CLOSED'"
+        [deleted]="d.ticket.deletedByOwner"
+        [query]="search()"
+      />
     </div>
 
     <aside class="ticket-side">
@@ -66,7 +74,7 @@
             <dt>Created</dt>
             <dd>{{ d.ticket.createdAt | date: 'dd MMM yyyy, HH:mm' }} <span class="muted">({{ d.ticket.createdAt | timeAgo }})</span></dd>
           </div>
-          @if (d.ticket.status !== 'CLOSED') {
+          @if (d.ticket.status !== 'CLOSED' && !d.ticket.deletedByOwner) {
             <div>
               <dt>Turn</dt>
               <dd class="muted">{{ d.ticket.awaitingAdminReply ? 'Waiting for support' : 'Waiting for requester' }}</dd>
@@ -78,7 +86,9 @@
       @if (isAdmin()) {
         <section class="card">
           <h2>Change status</h2>
-          @if (d.allowedTransitions.length === 0) {
+          @if (d.ticket.deletedByOwner) {
+            <p class="muted">The requester deleted this ticket. It is kept in the archive, read-only.</p>
+          } @else if (d.allowedTransitions.length === 0) {
             <p class="muted">This ticket is closed. No further changes are possible.</p>
           } @else {
             <div class="side-actions">
@@ -91,7 +101,7 @@
           }
         </section>
 
-        @if (d.ticket.status !== 'CLOSED') {
+        @if (d.ticket.status !== 'CLOSED' && !d.ticket.deletedByOwner) {
           <section class="card">
             <h2>Priority</h2>
             <label class="sr-only" for="ticket-priority">Ticket priority</label>

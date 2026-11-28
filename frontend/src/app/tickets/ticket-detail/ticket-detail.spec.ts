@@ -3,24 +3,25 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { API_URL } from '../../core/config';
 import { Status, TicketDetails } from '../../core/ticket.model';
 import { TicketDetail } from './ticket-detail';
 
-function details(status: Status, allowedTransitions: Status[] = []): TicketDetails {
+function details(status: Status, allowedTransitions: Status[] = [], deletedByOwner = false): TicketDetails {
   const now = new Date().toISOString();
   return {
     ticket: {
       id: 14, ownerId: 5, title: 'Database is down', description: 'Timeouts everywhere',
       category: { id: 1, name: 'Technical' }, requesterName: 'Amira', requesterEmail: 'amira@example.com',
-      priority: 'CRITICAL', status, archivedByOwner: false, archivedByAdmin: false, deletedByOwner: false, createdAt: now, updatedAt: now,
+      priority: 'CRITICAL', status, archivedByOwner: false, archivedByAdmin: deletedByOwner, deletedByOwner, createdAt: now, updatedAt: now,
     },
     history: [],
     allowedTransitions,
   };
 }
 
-async function open(status: Status, role: 'USER' | 'ADMIN' = 'USER', allowed: Status[] = []) {
+async function open(status: Status, role: 'USER' | 'ADMIN' = 'USER', allowed: Status[] = [], deleted = false) {
   localStorage.setItem(
     'supportdesk.session',
     JSON.stringify({ token: 'x', user: { id: 5, name: 'Amira', email: 'amira@example.com', role } }),
@@ -31,14 +32,17 @@ async function open(status: Status, role: 'USER' | 'ADMIN' = 'USER', allowed: St
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '14' }) } } },
+      {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { paramMap: convertToParamMap({ id: '14' }) }, paramMap: of(convertToParamMap({ id: '14' })) },
+      },
     ],
   }).compileComponents();
 
   const fixture = TestBed.createComponent(TicketDetail);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne(`${API_URL}/tickets/14`).flush(details(status, allowed));
+  http.expectOne(`${API_URL}/tickets/14`).flush(details(status, allowed, deleted));
   fixture.detectChanges();
   http.match(`${API_URL}/tickets/14/messages`).forEach((r) => r.flush([]));
   fixture.detectChanges();
@@ -102,5 +106,36 @@ describe('TicketDetail status track', () => {
     ]);
     fixture.detectChanges();
     expect(root.querySelector('.message.automated')?.textContent).toContain('Support has closed this ticket.');
+  });
+});
+
+describe('TicketDetail for a ticket its requester deleted', () => {
+  afterEach(() => localStorage.clear());
+
+  it('gives the admin nothing to change: no status buttons, no priority, no way to write', async () => {
+    const { root } = await open('NEW', 'ADMIN', [], true);
+
+    expect(root.textContent).toContain('Deleted by requester');
+    expect(root.textContent).toContain('The requester deleted this ticket. It is kept in the archive, read-only.');
+    expect(root.textContent).not.toContain('Move to');
+    expect(root.querySelector('#ticket-priority')).toBeNull();
+    expect(root.querySelector('form textarea')).toBeNull();
+    expect(root.textContent).toContain('The requester deleted this ticket, so it is read-only.');
+  });
+
+  it('still shows the admin everything to read', async () => {
+    const { root } = await open('NEW', 'ADMIN', [], true);
+
+    expect(root.querySelector('h1')?.textContent).toContain('Database is down');
+    expect(root.textContent).toContain('Timeouts everywhere');
+    expect(root.textContent).toContain('amira@example.com');
+  });
+
+  it('keeps the controls for a ticket that was not deleted', async () => {
+    const { root } = await open('NEW', 'ADMIN', ['IN_PROGRESS'], false);
+
+    expect(root.textContent).toContain('Move to');
+    expect(root.querySelector('#ticket-priority')).not.toBeNull();
+    expect(root.textContent).not.toContain('Deleted by requester');
   });
 });

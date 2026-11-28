@@ -45,6 +45,7 @@ NEW -> IN_PROGRESS -> RESOLVED -> CLOSED
 | Change status | No (403) | Yes |
 | Archive a ticket | Their own, from their side only | Any ticket, into the admins' archive |
 | Delete a ticket | Their own, from their side only | No (403) |
+| Act on a ticket its requester deleted | n/a (they can no longer open it) | No: read-only (409). It is in the admins' archive |
 | Add, rename, delete categories | No (403) | Yes |
 | Read and write messages on a ticket | Only on their own tickets | On any ticket |
 
@@ -68,6 +69,11 @@ new ticket appears. There is no separate page for it.
 On the ticket list, each row opens to show the ticket's description. A user can **archive** a ticket (it moves to the
 *Archived* view and can be brought back) or **delete** it (after a confirmation). Both only change the user's own view:
 admins still see the ticket, marked "Archived by requester" or "Deleted by requester", and the action is added to its history.
+
+A ticket its requester **deleted** is different for the admins: it moves to the admins' archive by itself and becomes
+**read-only**. Admins can open it and read its description, history and conversation, but cannot change its status or
+priority, archive or unarchive it, or write in it (the API answers 409), and the automatic checks (escalation,
+auto-resolve, auto-close) skip it. This also holds for tickets deleted before this rule existed.
 
 Admins can **archive** any ticket too, from the same expanded row. The admins' archive is separate from the users':
 archiving a ticket as an admin does not hide it from its owner, and the other way round. Admins cannot delete tickets,
@@ -145,7 +151,7 @@ These are development values. Before any real use, set the environment variables
 | POST | `/api/tickets` | User | Create a ticket with a title, description and `categoryId` (priority and status are set by the API) |
 | GET | `/api/tickets?status=&priority=&categoryId=&archived=&q=&page=&size=` | Signed in | One page of tickets, newest first (own tickets, or all for admin): `{items, page, size, totalItems, totalPages}`. `archived=true` shows the caller's own archive, `q` searches, `page` starts at 0, `size` is at most 100 |
 | PATCH | `/api/tickets/{id}/archive` | User (owner) or admin | Move the ticket to the caller's archive or back, body `{"archived":true}` |
-| DELETE | `/api/tickets/{id}` | User (owner) | Delete the ticket from the owner's side (admins keep it) |
+| DELETE | `/api/tickets/{id}` | User (owner) | Delete the ticket from the owner's side (admins keep it, in their archive, read-only) |
 | GET | `/api/tickets/{id}` | Signed in | Ticket, history and allowed next statuses |
 | PATCH | `/api/tickets/{id}/status` | Admin | Change status, body `{"status":"IN_PROGRESS"}` |
 | GET | `/api/tickets/{id}/messages` | Owner or admin | The conversation on a ticket, oldest first |

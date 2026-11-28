@@ -30,6 +30,6 @@
       <span aria-hidden="true">→</span>
     </a>
 
-    <app-ticket-messages [ticketId]="t.id" [closed]="t.status === 'CLOSED'" [compact]="true" />
+    <app-ticket-messages [ticketId]="t.id" [closed]="t.status === 'CLOSED'" [deleted]="t.deletedByOwner" [compact]="true" />
   }
 </section>

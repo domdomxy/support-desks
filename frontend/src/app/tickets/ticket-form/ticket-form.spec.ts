@@ -95,4 +95,31 @@ describe('TicketForm', () => {
     cancel?.click();
     expect(cancelled).toBe(1);
   });
+
+  it('submits attachments via the multipart endpoint when files are selected', () => {
+    const fixture = create();
+    const created: unknown[] = [];
+    fixture.componentInstance.created.subscribe((t) => created.push(t));
+    const root = fixture.nativeElement as HTMLElement;
+
+    type(root.querySelector('input') as HTMLInputElement, 'Printer is broken');
+    const select = root.querySelector('select') as HTMLSelectElement;
+    select.selectedIndex = Array.from(select.options).findIndex((o) => o.textContent?.trim() === 'Billing');
+    select.dispatchEvent(new Event('change'));
+    type(root.querySelector('textarea') as HTMLTextAreaElement, 'It does not print anything');
+
+    const fileInput = root.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['img-bytes'], 'error.png', { type: 'image/png' });
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
+    fileInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.pending-attachments')?.textContent).toContain('error.png');
+
+    (root.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const req = TestBed.inject(HttpTestingController).expectOne(`${API_URL}/tickets/with-attachments`);
+    expect(req.request.body instanceof FormData).toBe(true);
+    req.flush({ id: 12, title: 'Printer is broken' });
+    expect(created).toEqual([{ id: 12, title: 'Printer is broken' }]);
+  });
 });

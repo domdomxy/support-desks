@@ -51,6 +51,17 @@ export class TicketService {
     return this.http.post<Ticket>(`${API_URL}/tickets`, request);
   }
 
+  createWithAttachments(request: CreateTicketRequest, files: File[]): Observable<Ticket> {
+    const form = new FormData();
+    form.append('title', request.title);
+    form.append('description', request.description);
+    form.append('categoryId', String(request.categoryId));
+    for (const file of files) {
+      form.append('files', file, file.name);
+    }
+    return this.http.post<Ticket>(`${API_URL}/tickets/with-attachments`, form);
+  }
+
   /** Moves a ticket to the caller's own archive (true) or back (false). Users archive their own tickets, admins any. */
   archive(id: number, archived: boolean): Observable<Ticket> {
     return this.http.patch<Ticket>(`${API_URL}/tickets/${id}/archive`, { archived });

@@ -30,12 +30,51 @@ export class TicketForm implements OnInit {
 
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly pendingFiles = signal<File[]>([]);
+
+  private static readonly MAX_FILES = 5;
+  private static readonly MAX_FILE_BYTES = 5 * 1024 * 1024;
 
   ngOnInit(): void {
     this.categoryApi.list().subscribe({
       next: (list) => this.categories.set(list),
       error: (err) => this.error.set(errorMessage(err)),
     });
+  }
+
+  protected onFilesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const selected = Array.from(input.files ?? []);
+    input.value = '';
+    if (selected.length === 0) return;
+
+    const current = this.pendingFiles();
+    if (current.length + selected.length > TicketForm.MAX_FILES) {
+      this.error.set(`You can attach up to ${TicketForm.MAX_FILES} files.`);
+      return;
+    }
+    const oversized = selected.find((f) => f.size > TicketForm.MAX_FILE_BYTES);
+    if (oversized) {
+      this.error.set(`"${oversized.name}" exceeds the 5 MB limit.`);
+      return;
+    }
+    const empty = selected.find((f) => f.size === 0);
+    if (empty) {
+      this.error.set(`"${empty.name}" is empty and cannot be attached.`);
+      return;
+    }
+    this.error.set(null);
+    this.pendingFiles.set([...current, ...selected]);
+  }
+
+  protected removePendingFile(index: number): void {
+    this.pendingFiles.update((files) => files.filter((_, i) => i !== index));
+  }
+
+  protected formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   protected showError(name: string): boolean {
@@ -51,7 +90,10 @@ export class TicketForm implements OnInit {
     }
     this.submitting.set(true);
     this.error.set(null);
-    this.api.create({ title: value.title, description: value.description, categoryId: value.categoryId }).subscribe({
+    const payload = { title: value.title, description: value.description, categoryId: value.categoryId };
+    const files = this.pendingFiles();
+    const req$ = files.length > 0 ? this.api.createWithAttachments(payload, files) : this.api.create(payload);
+    req$.subscribe({
       next: (ticket) => this.created.emit(ticket),
       error: (err) => {
         this.error.set(errorMessage(err));

@@ -34,6 +34,41 @@
     }
   </label>
 
+  <div class="form-attachments">
+    <input
+      #fileInput
+      type="file"
+      multiple
+      class="sr-only"
+      (change)="onFilesSelected($event)"
+    />
+    <div class="form-attach-row">
+      <button type="button" class="btn sm" [disabled]="submitting()" (click)="fileInput.click()">
+        Attach files
+      </button>
+      <span class="muted">Optional · up to 5 files (5 MB each)</span>
+    </div>
+
+    @if (pendingFiles().length > 0) {
+      <div class="pending-attachments" aria-label="Selected attachments">
+        @for (file of pendingFiles(); track $index) {
+          <span class="attachment-chip pending">
+            <span class="attachment-name">{{ file.name }}</span>
+            <span class="muted">{{ formatSize(file.size) }}</span>
+            <button
+              type="button"
+              class="remove-attachment"
+              [attr.aria-label]="'Remove ' + file.name"
+              (click)="removePendingFile($index)"
+            >
+              ×
+            </button>
+          </span>
+        }
+      </div>
+    }
+  </div>
+
   <div class="actions">
     <button type="submit" class="btn primary" [disabled]="submitting()">
       {{ submitting() ? 'Creating…' : 'Create ticket' }}

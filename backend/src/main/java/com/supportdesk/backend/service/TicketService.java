@@ -98,6 +98,29 @@ public class TicketService {
 
     @Transactional
     public Ticket create(AuthUser caller, CreateTicketRequest request) {
+        return createInternal(caller, request, List.of());
+    }
+
+    @Transactional
+    public Ticket createWithAttachments(AuthUser caller, String rawTitle, String rawDescription,
+                                        Long categoryId, List<MultipartFile> files) {
+        String title = rawTitle == null ? "" : rawTitle.trim();
+        String description = rawDescription == null ? "" : rawDescription.trim();
+        if (title.length() < 5 || title.length() > 120) {
+            throw new IllegalArgumentException("Title must be between 5 and 120 characters");
+        }
+        if (description.length() < 10 || description.length() > 2000) {
+            throw new IllegalArgumentException("Description must be between 10 and 2000 characters");
+        }
+        if (categoryId == null) {
+            throw new IllegalArgumentException("Category is required");
+        }
+        List<MultipartFile> fileList = files == null ? List.of() : files;
+        validateFiles(fileList);
+        return createInternal(caller, new CreateTicketRequest(title, description, categoryId), fileList);
+    }
+
+    private Ticket createInternal(AuthUser caller, CreateTicketRequest request, List<MultipartFile> files) {
         if (caller.isAdmin()) {
             throw new ForbiddenException("Admins process tickets, they do not create them");
         }
@@ -120,6 +143,10 @@ public class TicketService {
                 "Ticket created in category " + saved.getCategory().getName()
                         + ", priority set to " + saved.getPriority() + " automatically");
         messages.save(TicketMessage.automated(saved.getId(), RECEIVED_TEXT)); // no notification: the ticket itself notifies
+        if (!files.isEmpty()) {
+            TicketMessage initialAttachmentsMsg = messages.save(new TicketMessage(saved.getId(), owner, ""));
+            saveAttachments(saved.getId(), initialAttachmentsMsg.getId(), files);
+        }
         notifications.notifyAdmins(saved, NotificationType.TICKET_CREATED,
                 "New ticket " + quoted(saved) + " from " + saved.getRequesterName());
         return saved;
@@ -346,9 +373,7 @@ public class TicketService {
         if (body.isEmpty() && fileList.isEmpty()) {
             throw new IllegalArgumentException("Please enter a message or attach at least one file");
         }
-        if (fileList.size() > MAX_ATTACHMENTS_PER_MESSAGE) {
-            throw new IllegalArgumentException("You can attach up to " + MAX_ATTACHMENTS_PER_MESSAGE + " files per message");
-        }
+        validateFiles(fileList);
         return saveMessage(caller, ticketId, body, fileList);
     }
 
@@ -366,8 +391,18 @@ public class TicketService {
         }
         User author = findAccount(caller);
         TicketMessage saved = messages.save(new TicketMessage(ticketId, author, body));
+        List<TicketAttachment> savedAttachments = saveAttachments(ticketId, saved.getId(), files);
+        saved.setAttachments(savedAttachments);
 
-        List<TicketAttachment> savedAttachments = new ArrayList<>();
+        presence.viewing(caller.id(), ticketId); // writing in a conversation means being in it
+        applyMessageSideEffects(caller, ticket, author, body);
+        return saved;
+    }
+
+    private void validateFiles(List<MultipartFile> files) {
+        if (files.size() > MAX_ATTACHMENTS_PER_MESSAGE) {
+            throw new IllegalArgumentException("You can attach up to " + MAX_ATTACHMENTS_PER_MESSAGE + " files");
+        }
         for (MultipartFile file : files) {
             if (file == null || file.isEmpty()) {
                 throw new IllegalArgumentException("Empty files cannot be attached");
@@ -375,24 +410,26 @@ public class TicketService {
             if (file.getSize() > MAX_ATTACHMENT_BYTES) {
                 throw new IllegalArgumentException("Each attachment must be 5 MB or smaller");
             }
+            validateExtension(sanitizeFilename(file.getOriginalFilename()));
+        }
+    }
+
+    private List<TicketAttachment> saveAttachments(Long ticketId, Long messageId, List<MultipartFile> files) {
+        List<TicketAttachment> savedAttachments = new ArrayList<>();
+        for (MultipartFile file : files) {
             String filename = sanitizeFilename(file.getOriginalFilename());
-            validateExtension(filename);
             String contentType = file.getContentType() != null && !file.getContentType().isBlank()
                     ? file.getContentType()
                     : "application/octet-stream";
             try {
                 TicketAttachment entity = new TicketAttachment(
-                        ticketId, saved.getId(), filename, contentType, file.getBytes());
+                        ticketId, messageId, filename, contentType, file.getBytes());
                 savedAttachments.add(attachments.save(entity));
             } catch (IOException ex) {
                 throw new IllegalArgumentException("Could not read uploaded file: " + filename);
             }
         }
-        saved.setAttachments(savedAttachments);
-
-        presence.viewing(caller.id(), ticketId); // writing in a conversation means being in it
-        applyMessageSideEffects(caller, ticket, author, body);
-        return saved;
+        return savedAttachments;
     }
 
     private void applyMessageSideEffects(AuthUser caller, Ticket ticket, User author, String body) {

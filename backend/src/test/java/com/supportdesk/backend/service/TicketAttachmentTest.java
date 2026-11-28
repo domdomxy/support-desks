@@ -95,6 +95,29 @@ class TicketAttachmentTest {
                 () -> ticketService.addMessageWithAttachments(ownerAuth, ticket.getId(), "   ", List.of()));
     }
 
+    @Test
+    void createsTicketWithInitialAttachments() {
+        User owner = createUser("Creator", Role.USER);
+        User admin = createUser("CreatorAdmin", Role.ADMIN);
+        Long categoryId = categories.findAll().get(0).getId();
+
+        MockMultipartFile img = new MockMultipartFile(
+                "files", "screen.png", "image/png", new byte[] { 10, 20, 30 });
+
+        Ticket created = ticketService.createWithAttachments(
+                new AuthUser(owner.getId(), Role.USER),
+                "Bug in billing",
+                "Attached a screenshot of the error page.",
+                categoryId,
+                List.of(img));
+
+        List<TicketMessage> thread = ticketService.messagesOf(
+                new AuthUser(admin.getId(), Role.ADMIN), created.getId());
+        assertEquals(2, thread.size()); // automated receipt + initial attachment message
+        assertEquals(1, thread.get(1).getAttachments().size());
+        assertEquals("screen.png", thread.get(1).getAttachments().get(0).getOriginalFilename());
+    }
+
     private User createUser(String name, Role role) {
         String email = name.toLowerCase() + "-" + UUID.randomUUID() + "@test.local";
         return users.save(new User(name, email, hasher.hash("Test12345!"), role));

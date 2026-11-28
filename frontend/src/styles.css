@@ -864,6 +864,9 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   gap: 0.45rem;
 }
 .pending-attachments { margin-top: 0.75rem; }
+.form-attachments { display: flex; flex-direction: column; gap: 0.35rem; }
+.form-attach-row { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+.form-attachments .pending-attachments { margin-top: 0.25rem; }
 .compact .pending-attachments { margin: 0; padding: 0.45rem 0.6rem 0; border-top: 1px solid var(--line); }
 .message-attachments { margin-top: 0.45rem; }
 

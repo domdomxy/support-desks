@@ -58,6 +58,17 @@ public class TicketController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(caller, request));
     }
 
+    @PostMapping(value = "/with-attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Ticket> createWithAttachments(
+            @RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+            @RequestParam("title") String title,
+            @RequestParam("description") String description,
+            @RequestParam("categoryId") Long categoryId,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.createWithAttachments(caller, title, description, categoryId, files));
+    }
+
     @GetMapping
     public TicketPage list(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
                            @RequestParam(required = false) Status status,

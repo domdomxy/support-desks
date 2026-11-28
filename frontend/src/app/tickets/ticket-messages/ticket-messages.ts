@@ -26,6 +26,8 @@ export class TicketMessages implements OnInit {
 
   readonly ticketId = input.required<number>();
   readonly closed = input(false);
+  /** Compact layout for the chat window: no card, no heading, a one-row composer. */
+  readonly compact = input(false);
 
   protected readonly me = inject(AuthService).user;
   protected readonly messages = signal<TicketMessage[]>([]);

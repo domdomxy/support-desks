@@ -63,6 +63,7 @@
           }
           <th>Status</th>
           <th class="hide-sm">Created</th>
+          <th><span class="sr-only">Chat</span></th>
         </tr>
       </thead>
       <tbody>
@@ -75,6 +76,11 @@
             }
             <td><span [class]="'status ' + t.status">{{ label(t.status) }}</span></td>
             <td class="date hide-sm">{{ t.createdAt | date: 'dd MMM yyyy, HH:mm' }}</td>
+            <td class="chat-cell">
+              <button type="button" class="btn sm" [attr.aria-label]="'Open chat for ' + t.title" (click)="dock.open(t)">
+                Chat
+              </button>
+            </td>
           </tr>
         }
       </tbody>

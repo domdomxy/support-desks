@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { ChatDockService } from '../../core/chat-dock.service';
 import { errorMessage } from '../../core/http-error';
 import { PRIORITIES, Priority, STATUSES, Status, Ticket, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
@@ -13,6 +14,8 @@ import { TicketService } from '../../core/ticket.service';
 })
 export class TicketList implements OnInit {
   private readonly api = inject(TicketService);
+
+  protected readonly dock = inject(ChatDockService);
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly statuses = STATUSES;

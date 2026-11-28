@@ -1,5 +1,7 @@
-<section class="card conversation">
-  <h2>Conversation</h2>
+<section class="conversation" [class.card]="!compact()" [class.compact]="compact()">
+  @if (!compact()) {
+    <h2>Conversation</h2>
+  }
 
   @if (error()) {
     <div class="alert error" role="alert">{{ error() }}</div>
@@ -38,10 +40,11 @@
   } @else {
     <form class="composer" (submit)="onSubmit($event)">
       <label>
-        Your message
+        <span [class.sr-only]="compact()">Your message</span>
         <textarea
           [formControl]="draft"
-          rows="3"
+          [attr.rows]="compact() ? 2 : 3"
+          placeholder="Write a message…"
           maxlength="2000"
           (keydown.control.enter)="send()"
         ></textarea>
@@ -50,7 +53,9 @@
         <button type="submit" class="btn primary" [disabled]="sending() || draft.invalid">
           {{ sending() ? 'Sending…' : 'Send message' }}
         </button>
-        <span class="muted hint">Ctrl+Enter also sends.</span>
+        @if (!compact()) {
+          <span class="muted hint">Ctrl+Enter also sends.</span>
+        }
       </div>
     </form>
   }

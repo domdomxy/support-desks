@@ -1,0 +1,41 @@
+@if (ticket(); as t) {
+  <section class="chat-dock" [class.minimized]="dock.minimized()" [attr.aria-label]="'Chat about ' + t.title">
+    <header class="chat-head">
+      <button
+        type="button"
+        class="chat-title"
+        [attr.aria-expanded]="!dock.minimized()"
+        (click)="dock.toggle()"
+      >
+        <span class="avatar" aria-hidden="true">{{ isAdmin() ? t.requesterName.charAt(0) : 'S' }}</span>
+        <span class="chat-names">
+          <strong>{{ t.title }}</strong>
+          <span class="muted">{{ isAdmin() ? t.requesterName : 'Support' }} · {{ label(t.status) }}</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        [attr.aria-label]="dock.minimized() ? 'Expand chat' : 'Minimize chat'"
+        (click)="dock.toggle()"
+      >
+        <span aria-hidden="true">{{ dock.minimized() ? '▢' : '–' }}</span>
+      </button>
+      <button type="button" class="icon-btn" aria-label="Close chat" (click)="dock.close()">
+        <span aria-hidden="true">✕</span>
+      </button>
+    </header>
+
+    @if (!dock.minimized()) {
+      <a [routerLink]="['/tickets', t.id]" class="chat-more" (click)="dock.close()">
+        <span>View ticket details</span>
+        <span aria-hidden="true">→</span>
+      </a>
+
+      <!-- Tracked by id so that opening another ticket starts a fresh conversation -->
+      @for (id of [t.id]; track id) {
+        <app-ticket-messages [ticketId]="id" [closed]="t.status === 'CLOSED'" [compact]="true" />
+      }
+    }
+  </section>
+}

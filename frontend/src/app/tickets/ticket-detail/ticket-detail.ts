@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ConversationService } from '../../core/conversation.service';
@@ -18,7 +19,8 @@ export class TicketDetail implements OnInit {
   private readonly api = inject(TicketService);
   private readonly conversations = inject(ConversationService);
   private readonly route = inject(ActivatedRoute);
-  private readonly id = Number(this.route.snapshot.paramMap.get('id'));
+  private id = Number(this.route.snapshot.paramMap.get('id'));
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly label = statusLabel;
@@ -32,7 +34,22 @@ export class TicketDetail implements OnInit {
   protected readonly busy = signal(false);
 
   ngOnInit(): void {
-    this.load();
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const id = Number(params.get('id'));
+        if (!Number.isFinite(id) || id <= 0) {
+          this.error.set('Invalid ticket ID.');
+          this.details.set(null);
+          return;
+        }
+
+        this.id = id;
+        this.search.set('');
+        this.details.set(null);
+        this.error.set(null);
+        this.load();
+      });
   }
 
   /** Where a step of the status track stands for a ticket that is currently in `current`. */

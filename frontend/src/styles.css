@@ -114,7 +114,8 @@
 
 * { box-sizing: border-box; }
 
-html { scrollbar-gutter: stable; }
+/* The whole interface is drawn at 80% of the browser's default size (what 80% zoom looked like): every size is in rem, so this one line scales it. */
+html { font-size: 80%; scrollbar-gutter: stable; }
 
 body {
   margin: 0;
@@ -125,7 +126,7 @@ body {
   background-image:
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background-size: 2.5rem 2.5rem;
   background-position: -1px -1px;
   font-family: var(--font-body);
   font-size: 1rem;
@@ -265,7 +266,7 @@ h2 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 600; line-height: 1.3; c
 
 /* ---------- Layout ---------- */
 
-.container { max-width: 1180px; margin: 0 auto; padding: 2.25rem 1.75rem 3.5rem; }
+.container { max-width: 73.75rem; margin: 0 auto; padding: 2.25rem 1.75rem 3.5rem; }
 .container:has(app-ticket-list) {
   max-width: none;
   width: 100%;
@@ -349,7 +350,7 @@ h2 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 600; line-height: 1.3; c
 .btn.primary,
 .btn.danger {
   border-color: transparent;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 0.625rem), calc(100% - 0.625rem) 100%, 0 100%);
 }
 .btn.primary { background: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: transparent; color: var(--accent-ink); }
@@ -604,7 +605,7 @@ body.panel-open { overflow: hidden; }
   z-index: 41;
   display: flex;
   flex-direction: column;
-  width: min(480px, 100vw);
+  width: min(30rem, 100vw);
   background: var(--card);
   color: var(--ink);
   border-left: 1px solid var(--line-strong);
@@ -721,10 +722,10 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 
 /* a card with the chamfered corner: the outer shape is the border colour, ::before is the face */
 .auth-card {
-  --cut: 28px;
+  --cut: 1.75rem;
   position: relative;
   isolation: isolate;
-  max-width: 440px;
+  max-width: 27.5rem;
   margin: 3rem auto;
   padding: 2.4rem 2.25rem 2.25rem;
   background: linear-gradient(var(--ink), var(--ink)) top / 100% 3px no-repeat, var(--line-strong);
@@ -736,14 +737,14 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   inset: 3px 1px 1px 1px;
   z-index: -1;
   background: var(--card);
-  clip-path: polygon(0 0, calc(100% - var(--cut) + 2.59px) 0, 100% calc(var(--cut) - 2.59px), 100% 100%, 0 100%);
+  clip-path: polygon(0 0, calc(100% - var(--cut) + 0.162rem) 0, 100% calc(var(--cut) - 0.162rem), 100% 100%, 0 100%);
 }
 .auth-card .brand-mark { width: 2.8rem; height: 2.8rem; font-size: 1.3rem; margin-bottom: 1.2rem; }
 .auth-card h1 { margin-bottom: 0.4rem; }
 .auth-card .lead { margin: 0 0 1.5rem; }
 .auth-card .switch { margin: 1.4rem 0 0; text-align: center; }
 
-.form-card { max-width: 680px; }
+.form-card { max-width: 42.5rem; }
 
 /* ---------- Ticket detail ---------- */
 
@@ -776,7 +777,7 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   top: 0;
   left: 0;
   right: 0;
-  height: 10px;
+  height: 0.625rem;
   background: var(--line);
   border: 1px solid var(--line-strong);
   transform-origin: left center;
@@ -1210,7 +1211,7 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 350px;
+  width: 21.875rem;
   max-width: calc(100vw - 1rem);
   height: 32rem;
   max-height: calc(100vh - 5rem);
@@ -1353,7 +1354,7 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   border-radius: var(--radius);
   box-shadow: var(--shadow-md);
 }
-.notif-panel { width: min(400px, calc(100vw - 2rem)); max-height: 28rem; overflow-y: auto; overscroll-behavior: contain; }
+.notif-panel { width: min(25rem, calc(100vw - 2rem)); max-height: 28rem; overflow-y: auto; overscroll-behavior: contain; }
 
 /* the console strip, like the table headers: what this is, and how many are new */
 .notif-head {
@@ -1543,14 +1544,14 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 1100px) {
+@media (max-width: 880px) {
   .toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .toolbar .search-field { grid-column: 1 / 4; }
   .toolbar .segmented { grid-column: 4; display: grid; grid-template-columns: 1fr 1fr; }
   .toolbar .segmented button { justify-content: center; padding-inline: 0.5rem; }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 688px) {
   .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar .search-field, .toolbar .segmented { grid-column: 1 / -1; }
   .container:has(app-ticket-detail) {
@@ -1564,7 +1565,7 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   .ticket-center .thread { max-height: 28rem; }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 512px) {
   .hide-sm { display: none; }
   .toolbar { grid-template-columns: minmax(0, 1fr); }
   .container, .container:has(app-ticket-list) { padding: 1.2rem 1rem 2.5rem; }
@@ -1590,7 +1591,7 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
-@keyframes dock-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes dock-in { from { opacity: 0; transform: translateY(1rem); } }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* A new page fades in. Opacity only: a transform would trap the position: fixed panels inside the page. */
@@ -1720,7 +1721,7 @@ router-outlet + * { animation: fade-in 0.22s ease-out; }
 .acct-danger-form { flex: 1 1 22rem; min-width: 0; }
 .acct-danger > .btn { align-self: center; }
 
-@media (max-width: 860px) {
+@media (max-width: 688px) {
   .acct-grid { grid-template-columns: 1fr; }
   .acct-hero { flex-wrap: wrap; }
 }

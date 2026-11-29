@@ -126,6 +126,7 @@ A ticket and each message of its conversation can carry up to 5 files of 5 MB ea
 - The API decides from the **content** of each file (its first bytes), not from its name or from the content type sent by the browser. A program renamed to `holiday.png` is refused, and so is a real picture named `photo.txt`. The type that is stored and served back is the detected one.
 - A refused file answers **415** with a message that names the file. One refused file refuses the whole request: no message, and no ticket, is created.
 - Who may open an attachment is decided by the ticket it belongs to (a user gets 404 for a ticket that is not theirs).
+- The files sent **with the ticket** (attached when it was created) are shown on the ticket page, in the left column under the description, for the requester and the admins: pictures as previews (click to enlarge), videos in a player, each with its name, size and a Download button. `GET /api/tickets/{id}` lists them in `attachments` (without their content, which is fetched from the download endpoint). The section only appears when the ticket has such files; files sent later inside a message stay in the conversation. The message that carries the ticket's files is marked at creation; tickets created before that mark existed are recognised by their timing (the requester's first message, with no text, written within seconds of the ticket).
 - Attachments added before this rule (any other type) stay readable, as downloads, but no new ones can be added.
 
 ### Notifications
@@ -186,7 +187,7 @@ These are development values. Before any real use, set the environment variables
 | GET | `/api/tickets?status=&priority=&categoryId=&archived=&q=&page=&size=` | Signed in | One page of tickets, newest first (own tickets, or all for admin): `{items, page, size, totalItems, totalPages}`. `archived=true` shows the caller's own archive, `q` searches, `page` starts at 0, `size` is at most 100 |
 | PATCH | `/api/tickets/{id}/archive` | User (owner) or admin | Move the ticket to the caller's archive or back, body `{"archived":true}` |
 | DELETE | `/api/tickets/{id}` | User (owner) | Delete the ticket from the owner's side (admins keep it, in their archive, read-only) |
-| GET | `/api/tickets/{id}` | Signed in | Ticket, history and allowed next statuses |
+| GET | `/api/tickets/{id}` | Signed in | Ticket, history, allowed next statuses and `attachments` (the files sent with the ticket, without their content) |
 | PATCH | `/api/tickets/{id}/status` | Admin | Change status, body `{"status":"IN_PROGRESS"}` |
 | GET | `/api/tickets/{id}/messages` | Owner or admin | The conversation on a ticket, oldest first |
 | POST | `/api/tickets/{id}/messages` | Owner or admin | Add a message, body `{"body":"..."}` (409 if the ticket is closed) |

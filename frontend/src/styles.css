@@ -272,6 +272,59 @@ h2 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 600; line-height: 1.3; c
   width: 100%;
   padding: 1.5rem 1.75rem 3rem;
 }
+/* The ticket list fits the window: the page itself never scrolls, only the table does (both ways). */
+.container:has(app-ticket-list) {
+  height: calc(100dvh - 3.6rem - 1px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.container:has(app-ticket-list) > app-ticket-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+app-ticket-list > * { flex: none; }
+app-ticket-list > .table-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size; /* the open description is as wide as what is visible, not as the whole table */
+}
+app-ticket-list > .table-wrap.skeleton { overflow: hidden; }
+/* the headings stay in view while the rows scroll */
+app-ticket-list .table-wrap th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: none;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+app-ticket-list .table-wrap tbody tr.detail-row > td { padding: 0; }
+
+/* The scrollbar starts under the heading row, it does not cover it: the heading row has a fixed height, the strip
+   above the scrollbar is painted in the heading colour, and the vertical scrollbar's track begins below it. */
+app-ticket-list > .table-wrap:not(.skeleton) {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--console), var(--console));
+  background-size: 100% 2px, 100% 3rem;
+  background-position: 0 calc(3rem - 2px), 0 0;
+  background-repeat: no-repeat;
+}
+app-ticket-list .table-wrap th { height: 3rem; padding-top: 0; padding-bottom: 0; }
+app-ticket-list .table-wrap::-webkit-scrollbar { width: 0.8rem; height: 0.8rem; }
+app-ticket-list .table-wrap::-webkit-scrollbar-track { background: transparent; }
+app-ticket-list .table-wrap::-webkit-scrollbar-track:vertical { margin-top: 3rem; }
+app-ticket-list .table-wrap::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+app-ticket-list .table-wrap::-webkit-scrollbar-thumb:hover { background: var(--muted); background-clip: padding-box; }
+app-ticket-list .table-wrap::-webkit-scrollbar-corner { background: transparent; }
+
 .container:has(app-account),
 .container:has(app-category-manager),
 .container:has(app-quick-reply-manager) {
@@ -489,6 +542,13 @@ tbody tr { transition: background 0.12s; }
 tbody tr:hover { background: var(--accent-soft); }
 tbody tr:last-child td { border-bottom: none; }
 td.title-cell a { color: var(--ink); font-weight: 600; text-decoration: none; }
+/* a long title is cut with "…" (the full title shows on hover); the number and the chips always stay whole */
+td.title-cell { width: 40%; max-width: 0; } /* the title takes a share, not all the spare room: category and requester sit closer to it */
+app-ticket-list td.hide-sm:nth-child(5) { min-width: 9rem; } /* requester: a name should not break over three lines */
+.title-line { display: flex; align-items: center; gap: 0.45rem; min-width: 10rem; }
+.title-line .ticket-no { flex: none; margin-right: 0; }
+.title-line a { flex: 0 1 auto; min-width: 0; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-line .chip { flex: none; margin-left: 0; }
 .ticket-no { margin-right: 0.45rem; color: var(--muted); font-family: var(--font-mono); font-size: 0.78rem; font-weight: 500; }
 td.title-cell a:hover { color: var(--accent-strong); text-decoration: underline; }
 td.date { color: var(--muted); white-space: nowrap; font-family: var(--font-mono); font-size: 0.82rem; }
@@ -681,6 +741,16 @@ tbody tr.open { background: var(--accent-soft); }
 tbody tr.detail-row { background: var(--card-soft); }
 tbody tr.detail-row:hover { background: var(--card-soft); }
 .detail-body { padding: 0.25rem 0 0.25rem 1.75rem; max-width: 70ch; }
+/* in the ticket list it follows the window: as wide as the visible table, and it stays in view when the table scrolls sideways */
+app-ticket-list .detail-body {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  contain: inline-size; /* its own width must not widen the table: that is what made a sideways scrollbar appear */
+  width: min(100%, 100cqw);
+  max-width: none;
+  padding: 0.85rem 1.25rem 0.85rem 1.75rem;
+}
 .detail-body h3 { margin: 0 0 0.35rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
 .detail-body .description {
   margin: 0 0 0.9rem;
@@ -1231,6 +1301,23 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   background: var(--accent);
 }
 
+/* Pictures and videos of a ticket, shown under its description */
+.ticket-attachments { margin-top: 1rem; }
+.ticket-attachments h3 { margin: 0 0 0.6rem; font-size: 0.9rem; }
+.attachment-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.6rem;
+}
+.gallery-item {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--card-soft);
+}
+.gallery-item .media-preview { height: 9rem; max-height: none; }
+
 .media-lightbox {
   position: fixed;
   inset: 0;
@@ -1639,6 +1726,8 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
     padding: 1.2rem 1rem 2.5rem;
   }
   .container:has(app-ticket-detail) > app-ticket-detail { flex: none; }
+  .container:has(app-ticket-list) { height: auto; overflow: visible; }
+  .container:has(app-ticket-list) > app-ticket-list { flex: none; }
   .ticket-layout { grid-template-columns: minmax(0, 1fr); flex: none; }
   .ticket-main, .ticket-center, .ticket-side { height: auto; overflow-y: visible; padding: 0; }
   .ticket-center .thread { max-height: 28rem; }

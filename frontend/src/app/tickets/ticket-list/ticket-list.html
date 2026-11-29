@@ -167,9 +167,9 @@
             </td>
             <td><span [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
             <td class="title-cell">
+              <div class="title-line">
               <span class="ticket-no" title="Ticket number">#{{ t.id }}</span>
-              <a [routerLink]="['/tickets', t.id]">@for (s of highlight(t.title, searchTerm()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</a>
-              <span class="chip show-sm">{{ categoryLabel(t.category) }}</span>
+              <a [routerLink]="['/tickets', t.id]" [attr.title]="t.title">@for (s of highlight(t.title, searchTerm()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</a>
               @if (isAdmin() && t.deletedByOwner) {
                 <span class="chip warn">Deleted by requester</span>
               } @else if (isAdmin() && t.archivedByOwner) {
@@ -181,6 +181,8 @@
               @if (isAdmin() && t.awaitingAdminReply && t.status !== 'CLOSED' && !t.deletedByOwner) {
                 <span class="chip">Needs reply</span>
               }
+              </div>
+              <span class="chip show-sm">{{ categoryLabel(t.category) }}</span>
             </td>
             <td class="hide-sm"><span class="chip">{{ categoryLabel(t.category) }}</span></td>
             @if (isAdmin()) {

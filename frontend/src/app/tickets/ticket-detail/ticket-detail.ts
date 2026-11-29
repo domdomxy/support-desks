@@ -12,11 +12,12 @@ import { errorMessage } from '../../core/http-error';
 import { PRIORITIES, Priority, STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 import { TimeAgoPipe } from '../../core/time-ago.pipe';
+import { TicketAttachments } from '../ticket-attachments/ticket-attachments';
 import { TicketMessages } from '../ticket-messages/ticket-messages';
 
 @Component({
   selector: 'app-ticket-detail',
-  imports: [RouterLink, DatePipe, TimeAgoPipe, TicketMessages, RichText],
+  imports: [RouterLink, DatePipe, TimeAgoPipe, TicketMessages, TicketAttachments, RichText],
   templateUrl: './ticket-detail.html',
 })
 export class TicketDetail implements OnInit {

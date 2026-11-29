@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { API_URL } from '../../core/config';
+import { ConversationService } from '../../core/conversation.service';
 import { Status, TicketDetails } from '../../core/ticket.model';
 import { TicketDetail } from './ticket-detail';
 
@@ -137,5 +138,41 @@ describe('TicketDetail for a ticket its requester deleted', () => {
     expect(root.textContent).toContain('Move to');
     expect(root.querySelector('#ticket-priority')).not.toBeNull();
     expect(root.textContent).not.toContain('Deleted by requester');
+  });
+});
+
+describe('TicketDetail attachments', () => {
+  afterEach(() => localStorage.clear());
+
+  it('shows nothing under the description when the ticket has no pictures or videos', async () => {
+    const { root } = await open('NEW');
+    expect(root.querySelector('.ticket-attachments')).toBeNull();
+  });
+
+  it('shows the pictures and videos of the conversation right under the description', async () => {
+    const { fixture, http, root } = await open('NEW');
+    const now = new Date().toISOString();
+    const file = (id: number, name: string, contentType: string) => ({
+      id, ticketId: 14, messageId: 1, originalFilename: name, contentType, sizeBytes: 10, createdAt: now,
+    });
+    TestBed.inject(ConversationService).refresh(14);
+    const reply = [
+      {
+        id: 1, ticketId: 14, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: '', automated: false, createdAt: now,
+        attachments: [file(1, 'shot.png', 'image/png'), file(2, 'clip.mp4', 'video/mp4')],
+      },
+    ];
+    http.match(`${API_URL}/tickets/14/messages`).forEach((r) => r.flush(reply));
+    fixture.detectChanges();
+    http.match(`${API_URL}/tickets/14/attachments/1`).forEach((r) => r.flush(new Blob(['x'], { type: 'image/png' })));
+    http.match(`${API_URL}/tickets/14/attachments/2`).forEach((r) => r.flush(new Blob(['x'], { type: 'video/mp4' })));
+    fixture.detectChanges();
+
+    const section = root.querySelector('.ticket-attachments');
+    expect(section).not.toBeNull();
+    expect(section?.parentElement?.previousElementSibling?.classList.contains('description')).toBe(true);
+    expect(section?.querySelectorAll('.gallery-item').length).toBe(2);
+    expect(section?.querySelector('img')).not.toBeNull();
+    expect(section?.querySelector('video')).not.toBeNull();
   });
 });

@@ -1,0 +1,51 @@
+@if (media().length > 0) {
+  <div class="ticket-attachments">
+    <h3>Attachments <span class="muted">({{ media().length }})</span></h3>
+
+    @if (error()) {
+      <div class="alert error" role="alert">{{ error() }}</div>
+    }
+
+    <div class="attachment-gallery">
+      @for (item of media(); track item.id) {
+        @let url = mediaUrls()[item.id];
+        <div class="gallery-item">
+          <div class="media-badge">{{ isVideo(item) ? 'Video' : 'Picture' }}</div>
+          <button
+            type="button"
+            class="media-download"
+            [title]="'Download ' + item.originalFilename"
+            [attr.aria-label]="'Download ' + item.originalFilename"
+            (click)="download(item, $event)"
+          >
+            ↓
+          </button>
+          @if (url) {
+            @if (isImage(item)) {
+              <img [src]="url" [alt]="item.originalFilename" class="media-preview clickable" (click)="openLightbox(item)" />
+            } @else {
+              <video [src]="url" controls preload="metadata" class="media-preview"></video>
+            }
+          } @else {
+            <div class="media-loading muted">Loading {{ isVideo(item) ? 'video' : 'picture' }}…</div>
+          }
+        </div>
+      }
+    </div>
+
+    @if (lightbox(); as box) {
+      <div class="media-lightbox" role="dialog" aria-modal="true" [attr.aria-label]="box.attachment.originalFilename" (click)="closeLightbox()">
+        <div class="lightbox-inner" (click)="$event.stopPropagation()">
+          <header>
+            <span>{{ box.attachment.originalFilename }}</span>
+            <div class="lightbox-actions">
+              <button type="button" class="btn sm" (click)="download(box.attachment)">Download</button>
+              <button type="button" class="btn sm" aria-label="Close preview" (click)="closeLightbox()">×</button>
+            </div>
+          </header>
+          <img [src]="box.url" [alt]="box.attachment.originalFilename" />
+        </div>
+      </div>
+    }
+  </div>
+}

@@ -47,6 +47,7 @@
       <section class="card">
         <h2>Description</h2>
         <p class="description"><app-rich-text [text]="d.ticket.description" [query]="search()" /></p>
+        <app-ticket-attachments [ticketId]="d.ticket.id" />
       </section>
     </div>
 

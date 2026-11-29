@@ -80,6 +80,8 @@ export interface TicketDetails {
   ticket: Ticket;
   history: TicketHistory[];
   allowedTransitions: Status[];
+  /** The files sent with the ticket itself, when it was created. */
+  attachments?: TicketAttachment[];
 }
 
 /** Note: no owner, priority or status. The token identifies the owner, Java decides the rest. */

@@ -9,6 +9,8 @@ import com.supportdesk.backend.dto.CreateTicketRequest;
 import com.supportdesk.backend.exception.NotFoundException;
 import com.supportdesk.backend.exception.UnsupportedAttachmentTypeException;
 import com.supportdesk.backend.repository.CategoryRepository;
+import com.supportdesk.backend.repository.TicketAttachmentRepository;
+import com.supportdesk.backend.repository.TicketMessageRepository;
 import com.supportdesk.backend.repository.TicketRepository;
 import com.supportdesk.backend.repository.UserRepository;
 import com.supportdesk.backend.security.AuthUser;
@@ -25,6 +27,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
@@ -34,6 +37,8 @@ class TicketAttachmentTest {
     @Autowired UserRepository users;
     @Autowired CategoryRepository categories;
     @Autowired TicketRepository tickets;
+    @Autowired TicketMessageRepository messageRepository;
+    @Autowired TicketAttachmentRepository attachmentRepository;
     @Autowired PasswordHasher hasher;
 
     /** Smallest bytes that really start like a PNG, a JPEG and an MP4 file. */
@@ -174,6 +179,76 @@ class TicketAttachmentTest {
         assertEquals(2, thread.size()); // automated receipt + initial attachment message
         assertEquals(1, thread.get(1).getAttachments().size());
         assertEquals("screen.png", thread.get(1).getAttachments().get(0).getOriginalFilename());
+    }
+
+    private static final byte[] MP4 = { 0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 2, 0, 'i', 's', 'o', 'm' };
+
+    @Test
+    void theFilesSentWithATicketAreListedInItsDetails() {
+        User owner = createUser("Owner5", Role.USER);
+        User stranger = createUser("Stranger5", Role.USER);
+        User admin = createUser("Admin5", Role.ADMIN);
+        Long categoryId = categories.findAll().get(0).getId();
+        AuthUser ownerAuth = new AuthUser(owner.getId(), Role.USER);
+
+        Ticket created = ticketService.createWithAttachments(ownerAuth, "Broken checkout page",
+                "Here is a screenshot and a short video of the problem.", categoryId, List.of(
+                        new MockMultipartFile("files", "screen.png", "image/png", PNG),
+                        new MockMultipartFile("files", "clip.mp4", "video/mp4", MP4)));
+
+        for (AuthUser viewer : List.of(ownerAuth, new AuthUser(admin.getId(), Role.ADMIN))) {
+            List<TicketAttachment> listed = ticketService.details(viewer, created.getId()).attachments();
+            assertEquals(List.of("screen.png", "clip.mp4"),
+                    listed.stream().map(TicketAttachment::getOriginalFilename).toList());
+            assertEquals("image/png", listed.get(0).getContentType());
+            assertEquals("video/mp4", listed.get(1).getContentType());
+        }
+        // somebody else's ticket stays hidden, files included
+        assertThrows(NotFoundException.class,
+                () -> ticketService.details(new AuthUser(stranger.getId(), Role.USER), created.getId()));
+    }
+
+    @Test
+    void aTicketWithoutFilesHasNoAttachments() {
+        User owner = createUser("Owner6", Role.USER);
+        Long categoryId = categories.findAll().get(0).getId();
+        AuthUser ownerAuth = new AuthUser(owner.getId(), Role.USER);
+
+        Ticket created = ticketService.create(ownerAuth, new CreateTicketRequest(
+                "Plain ticket", "Nothing is attached to this one", categoryId));
+
+        assertTrue(ticketService.details(ownerAuth, created.getId()).attachments().isEmpty());
+    }
+
+    @Test
+    void filesSentLaterInTheConversationAreNotFilesOfTheTicket() {
+        User owner = createUser("Owner7", Role.USER);
+        Long categoryId = categories.findAll().get(0).getId();
+        AuthUser ownerAuth = new AuthUser(owner.getId(), Role.USER);
+        Ticket created = ticketService.create(ownerAuth, new CreateTicketRequest(
+                "Chat attachment", "The picture comes in a message", categoryId));
+
+        // even a message with no text, written right after the ticket, stays in the conversation
+        ticketService.addMessageWithAttachments(ownerAuth, created.getId(), "",
+                List.of(new MockMultipartFile("files", "late.png", "image/png", PNG)));
+
+        assertTrue(ticketService.details(ownerAuth, created.getId()).attachments().isEmpty());
+    }
+
+    @Test
+    void ticketsCreatedBeforeTheMarkExistedStillShowTheirFiles() {
+        User owner = createUser("Owner8", Role.USER);
+        Long categoryId = categories.findAll().get(0).getId();
+        AuthUser ownerAuth = new AuthUser(owner.getId(), Role.USER);
+        Ticket created = ticketService.create(ownerAuth, new CreateTicketRequest(
+                "Old ticket", "Created before the mark existed", categoryId));
+
+        // what an old row looks like: a message with no text and no mark, written with the ticket
+        TicketMessage old = messageRepository.save(new TicketMessage(created.getId(), owner, ""));
+        attachmentRepository.save(new TicketAttachment(created.getId(), old.getId(), "old.png", "image/png", PNG));
+
+        List<TicketAttachment> listed = ticketService.details(ownerAuth, created.getId()).attachments();
+        assertEquals(List.of("old.png"), listed.stream().map(TicketAttachment::getOriginalFilename).toList());
     }
 
     private User createUser(String name, Role role) {

@@ -32,12 +32,14 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -62,6 +64,9 @@ public class TicketService {
             + "please create a new ticket.";
     static final String AUTO_RESOLVED_TEXT = "No new activity after support's last update, so this ticket was marked as resolved. "
             + "Reply here at any time to reopen it.";
+
+    /** How close to the ticket's own creation the message with its files is written (it is the same request). */
+    private static final Duration CREATION_WINDOW = Duration.ofSeconds(10);
 
     private final TicketRepository tickets;
     private final TicketMessageRepository messages;
@@ -143,7 +148,9 @@ public class TicketService {
                         + ", priority set to " + saved.getPriority() + " automatically");
         messages.save(TicketMessage.automated(saved.getId(), RECEIVED_TEXT)); // no notification: the ticket itself notifies
         if (!files.isEmpty()) {
-            TicketMessage initialAttachmentsMsg = messages.save(new TicketMessage(saved.getId(), owner, ""));
+            TicketMessage initialAttachmentsMsg = new TicketMessage(saved.getId(), owner, "");
+            initialAttachmentsMsg.setSentWithTicket(true); // these files belong to the ticket itself, not to the conversation
+            initialAttachmentsMsg = messages.save(initialAttachmentsMsg);
             saveAttachments(saved.getId(), initialAttachmentsMsg.getId(), files);
         }
         notifications.notifyAdmins(saved, NotificationType.TICKET_CREATED,
@@ -249,7 +256,38 @@ public class TicketService {
         List<TicketHistory> history = audit.historyOf(id).stream()
                 .filter(h -> caller.isAdmin() || !h.getAction().startsWith("ADMIN_"))
                 .toList();
-        return new TicketDetails(ticket, history, allowed);
+        return new TicketDetails(ticket, history, allowed, ticketAttachments(ticket));
+    }
+
+    /**
+     * The files that came with the ticket itself: the ones attached when it was created. They are saved in a
+     * message of the requester with no text, marked as sent with the ticket. Rows from before that mark existed
+     * are recognised by their timing instead: the first message of the requester, with no text, written within
+     * seconds of the ticket. A file sent later in the conversation is never one of them.
+     */
+    private List<TicketAttachment> ticketAttachments(Ticket ticket) {
+        List<TicketMessage> thread = messages.findByTicketIdOrderByCreatedAtAscIdAsc(ticket.getId());
+        TicketMessage creationMessage = thread.stream()
+                .filter(m -> Boolean.TRUE.equals(m.getSentWithTicket()))
+                .findFirst()
+                .or(() -> legacyCreationMessage(ticket, thread))
+                .orElse(null);
+        if (creationMessage == null) {
+            return List.of();
+        }
+        return attachments.findByTicketIdOrderByIdAsc(ticket.getId()).stream()
+                .filter(a -> Objects.equals(a.getMessageId(), creationMessage.getId()))
+                .toList();
+    }
+
+    private static java.util.Optional<TicketMessage> legacyCreationMessage(Ticket ticket, List<TicketMessage> thread) {
+        return thread.stream()
+                .filter(m -> !m.isAutomated() && Objects.equals(m.getAuthorId(), ticket.getOwnerId()))
+                .findFirst()
+                .filter(m -> m.getSentWithTicket() == null) // an explicit "no" means it was written later
+                .filter(m -> m.getBody() == null || m.getBody().isBlank())
+                .filter(m -> ticket.getCreatedAt() != null && m.getCreatedAt() != null
+                        && Duration.between(ticket.getCreatedAt(), m.getCreatedAt()).abs().compareTo(CREATION_WINDOW) <= 0);
     }
 
     @Transactional
@@ -410,7 +448,9 @@ public class TicketService {
             throw new ConflictException("This ticket is closed, so no new messages can be added");
         }
         User author = findAccount(caller);
-        TicketMessage saved = messages.save(new TicketMessage(ticketId, author, body));
+        TicketMessage newMessage = new TicketMessage(ticketId, author, body);
+        newMessage.setSentWithTicket(false);
+        TicketMessage saved = messages.save(newMessage);
         List<TicketAttachment> savedAttachments = saveAttachments(ticketId, saved.getId(), files);
         saved.setAttachments(savedAttachments);
 

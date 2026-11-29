@@ -1,5 +1,6 @@
 package com.supportdesk.backend.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -50,6 +51,15 @@ public class TicketMessage {
     @Column(nullable = false)
     private boolean automated;
 
+    /**
+     * True for the message that carries the files sent with the ticket itself (written in the same request that
+     * created the ticket), false for any message written later. Null on rows from before this column existed:
+     * for those the ticket's files are recognised by their timing instead (see TicketService).
+     */
+    @Column
+    @JsonIgnore
+    private Boolean sentWithTicket;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -97,6 +107,9 @@ public class TicketMessage {
     public String getBody() { return body; }
     public boolean isAutomated() { return automated; }
     public Instant getCreatedAt() { return createdAt; }
+    @JsonIgnore
+    public Boolean getSentWithTicket() { return sentWithTicket; }
+    public void setSentWithTicket(Boolean sentWithTicket) { this.sentWithTicket = sentWithTicket; }
     public List<TicketAttachment> getAttachments() { return attachments; }
     public void setAttachments(List<TicketAttachment> attachments) {
         this.attachments = attachments == null ? List.of() : List.copyOf(attachments);

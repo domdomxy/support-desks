@@ -36,11 +36,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
  * Business rules and access control for tickets:
@@ -205,22 +205,22 @@ public class TicketService {
     }
 
     private static Comparator<Ticket> comparatorFor(String sort, boolean archived) {
-        Comparator<Ticket> newest = Comparator.comparing(Ticket::getCreatedAt)
-                .thenComparing(Ticket::getId)
+        Comparator<Ticket> newest = Comparator.comparing((Ticket ticket) -> ticket.getCreatedAt())
+                .thenComparing(ticket -> ticket.getId())
                 .reversed();
         if ("oldest".equalsIgnoreCase(sort)) {
-            return Comparator.comparing(Ticket::getCreatedAt).thenComparing(Ticket::getId);
+            return Comparator.comparing((Ticket ticket) -> ticket.getCreatedAt()).thenComparing(ticket -> ticket.getId());
         }
         if ("newest".equalsIgnoreCase(sort)) {
             return newest;
         }
         if ("updated".equalsIgnoreCase(sort) || (archived && (sort == null || sort.isBlank()))) {
-            return Comparator.comparing(Ticket::getLastActivityAt)
-                    .thenComparing(Ticket::getId)
+            return Comparator.comparing((Ticket ticket) -> ticket.getLastActivityAt())
+                    .thenComparing((Ticket ticket) -> ticket.getId())
                     .reversed();
         }
-        return Comparator.comparingInt((Ticket t) -> t.getPriority().ordinal()).reversed()
-                .thenComparing(Comparator.comparing(Ticket::isAwaitingAdminReply).reversed())
+        return Comparator.comparingInt((Ticket ticket) -> ticket.getPriority().ordinal()).reversed()
+                .thenComparing(Comparator.comparing((Ticket ticket) -> ticket.isAwaitingAdminReply()).reversed())
                 .thenComparing(newest);
     }
 
@@ -405,9 +405,13 @@ public class TicketService {
         presence.viewing(caller.id(), ticketId);
         notifications.markConversationSeen(caller.id(), ticketId);
         List<TicketMessage> list = messages.findByTicketIdOrderByCreatedAtAscIdAsc(ticketId);
-        Map<Long, List<TicketAttachment>> byMessage = attachments.findByTicketIdOrderByIdAsc(ticketId)
-                .stream()
-                .collect(Collectors.groupingBy(TicketAttachment::getMessageId));
+        Map<Long, List<TicketAttachment>> byMessage = new HashMap<>();
+        for (TicketAttachment attachment : attachments.findByTicketIdOrderByIdAsc(ticketId)) {
+            if (attachment != null && attachment.getMessageId() != null) {
+                byMessage.computeIfAbsent(attachment.getMessageId(), ignored -> new ArrayList<>())
+                        .add(attachment);
+            }
+        }
         for (TicketMessage message : list) {
             message.setAttachments(byMessage.getOrDefault(message.getId(), List.of()));
         }

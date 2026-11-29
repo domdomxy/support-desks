@@ -47,6 +47,7 @@ NEW -> IN_PROGRESS -> RESOLVED -> CLOSED
 | Delete a ticket | Their own, from their side only | No (403) |
 | Act on a ticket its requester deleted | n/a (they can no longer open it) | No: read-only (409). It is in the admins' archive |
 | Add, rename, delete categories | No (403) | Yes |
+| Manage quick replies of a category | No (403) | Yes |
 | Read and write messages on a ticket | Only on their own tickets | On any ticket |
 
 The owner of a ticket and the author of a message always come from the login token, never from the request body.
@@ -70,6 +71,12 @@ also cancels any reset link still waiting in an inbox. Signing in with the new p
 Admins manage the list on the **Categories** page (add, rename, delete). Users pick one when they create a ticket and
 everyone can filter the ticket list by category. A few common categories are created at startup. Deleting a category keeps
 its tickets: they show as "Uncategorized". Names are unique, ignoring case.
+
+### Quick replies
+
+Each category has its own ready-to-send messages, in two lists: **support replies** (offered to the admin) and **user replies** (offered to the person who opened the ticket). Admins manage them from the **Categories** page: the **Quick replies** button of a category opens a page with the two lists, where they can add, edit and delete replies (up to 20 per list, names unique within a list). In a conversation, the lightning button lists the replies of the ticket's category first, then the general ones that depend on the ticket's status. Picking one only puts its text in the message box: nothing is sent until the person sends it, and they can change it first. A reply that ends with a colon leaves a space to type after it.
+
+A requester's message is read for words that raise the ticket's priority, so the API refuses a *user* reply that contains such wording (for example "urgent" or "payment"). Support replies have no such limit. A few replies are created at startup for the default categories (only when there are none); a category added later starts with none, and deleting a category deletes its replies.
 
 ### Creating a ticket
 
@@ -186,6 +193,10 @@ These are development values. Before any real use, set the environment variables
 | POST | `/api/tickets/with-attachments` | User | Create a ticket from a multipart form (`title`, `description`, `categoryId`, `files`). Images and videos only (415 otherwise) |
 | POST | `/api/tickets/{id}/messages/attachments` | Owner or admin | Add a message from a multipart form (`body`, `files`). Images and videos only (415 otherwise) |
 | GET | `/api/tickets/{id}/attachments/{attachmentId}` | Owner or admin | The file of an attachment |
+| GET | `/api/categories/{id}/quick-replies?audience=` | Signed in | The category's quick replies: a user gets the USER list; an admin gets both, or one with `audience=ADMIN` or `USER` |
+| POST | `/api/categories/{id}/quick-replies` | Admin | Add a reply, body `{"audience":"ADMIN","label":"...","text":"..."}` (409 on a duplicate name or a full list, 400 if a USER reply would raise priority) |
+| PATCH | `/api/categories/{id}/quick-replies/{replyId}` | Admin | Change a reply (same body as above) |
+| DELETE | `/api/categories/{id}/quick-replies/{replyId}` | Admin | Delete a reply |
 | GET | `/api/notifications` | Signed in | The latest 50 notifications of the caller and how many are unseen |
 | PATCH | `/api/notifications/{id}/seen` | Signed in | Mark one of the caller's notifications as seen (404 for anyone else's) |
 | POST | `/api/notifications/seen-all` | Signed in | Mark all of the caller's notifications as seen |

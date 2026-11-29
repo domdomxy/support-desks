@@ -57,7 +57,7 @@
             <button type="button" class="btn sm" (click)="cancelEdit()">Cancel</button>
           </form>
         } @else if (deletingId() === c.id) {
-          <span class="category-name">Delete “{{ c.name }}”? Its tickets stay, but become uncategorized.</span>
+          <span class="category-name">Delete “{{ c.name }}”? Its tickets stay, but become uncategorized, and its quick replies are deleted.</span>
           <span class="category-actions">
             <button type="button" class="btn sm danger" [disabled]="busy()" (click)="confirmDelete(c)">Yes, delete</button>
             <button type="button" class="btn sm" (click)="cancelDelete()">Cancel</button>
@@ -65,6 +65,7 @@
         } @else {
           <span class="category-name">@for (s of highlight(c.name, search()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</span>
           <span class="category-actions">
+            <a class="btn sm" [routerLink]="['/categories', c.id, 'quick-replies']" [attr.aria-label]="'Quick replies of ' + c.name">Quick replies</a>
             <button type="button" class="btn sm" [attr.aria-label]="'Rename ' + c.name" (click)="startEdit(c)">Rename</button>
             <button type="button" class="btn sm" [attr.aria-label]="'Delete ' + c.name" (click)="askDelete(c)">Delete</button>
           </span>

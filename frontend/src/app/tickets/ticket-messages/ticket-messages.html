@@ -224,21 +224,39 @@
         @if (quickSet().hint; as hint) {
           <p class="quick-hint" role="note">{{ hint }}</p>
         }
-        <ul class="quick-list">
-          @for (reply of quickSet().replies; track reply.id) {
-            <li>
-              <button type="button" class="quick-item" (click)="useQuickReply(reply)">
-                <span class="quick-label">{{ reply.label }}</span>
-                <span class="quick-text">{{ reply.text }}</span>
-              </button>
-            </li>
+        @if (categoryReplies().length > 0) {
+          <p class="quick-group">For this category</p>
+          <ul class="quick-list">
+            @for (reply of categoryReplies(); track reply.id) {
+              <li>
+                <button type="button" class="quick-item" (click)="useQuickReply(reply)">
+                  <span class="quick-label">{{ reply.label }}</span>
+                  <span class="quick-text">{{ reply.text }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        @if (quickSet().replies.length > 0) {
+          @if (categoryReplies().length > 0) {
+            <p class="quick-group">General</p>
           }
-        </ul>
+          <ul class="quick-list">
+            @for (reply of quickSet().replies; track reply.id) {
+              <li>
+                <button type="button" class="quick-item" (click)="useQuickReply(reply)">
+                  <span class="quick-label">{{ reply.label }}</span>
+                  <span class="quick-text">{{ reply.text }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
       </div>
     }
 
     <form class="composer" (submit)="onSubmit($event)">
-      @if (quickSet().replies.length > 0) {
+      @if (hasQuickReplies()) {
         <button
           #quickToggle
           type="button"

@@ -54,6 +54,7 @@
       <app-ticket-messages
         [ticketId]="d.ticket.id"
         [status]="d.ticket.status"
+        [categoryId]="d.ticket.category?.id ?? null"
         [closed]="d.ticket.status === 'CLOSED'"
         [deleted]="d.ticket.deletedByOwner"
         [query]="search()"

@@ -6,6 +6,7 @@ import com.supportdesk.backend.exception.ConflictException;
 import com.supportdesk.backend.exception.ForbiddenException;
 import com.supportdesk.backend.exception.NotFoundException;
 import com.supportdesk.backend.repository.CategoryRepository;
+import com.supportdesk.backend.repository.QuickReplyRepository;
 import com.supportdesk.backend.repository.TicketRepository;
 import com.supportdesk.backend.security.AuthUser;
 import org.springframework.data.domain.Sort;
@@ -17,17 +18,19 @@ import java.util.List;
 /**
  * Everybody signed in can read the categories (the ticket form and the filter need them);
  * only admins can add, rename or delete them.
- * Deleting a category keeps its tickets: they simply become "uncategorized".
+ * Deleting a category keeps its tickets: they simply become "uncategorized". Its quick replies are deleted with it.
  */
 @Service
 public class CategoryService {
 
     private final CategoryRepository categories;
     private final TicketRepository tickets;
+    private final QuickReplyRepository quickReplies;
 
-    public CategoryService(CategoryRepository categories, TicketRepository tickets) {
+    public CategoryService(CategoryRepository categories, TicketRepository tickets, QuickReplyRepository quickReplies) {
         this.categories = categories;
         this.tickets = tickets;
+        this.quickReplies = quickReplies;
     }
 
     @Transactional(readOnly = true)
@@ -70,6 +73,7 @@ public class CategoryService {
         requireAdmin(caller);
         Category category = get(id);
         tickets.clearCategory(id);
+        quickReplies.deleteByCategory(id);
         categories.delete(category);
     }
 

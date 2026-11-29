@@ -1,0 +1,107 @@
+<a routerLink="/categories" class="back-link"><span aria-hidden="true">←</span> Back to categories</a>
+
+<div class="page-head">
+  <div>
+    <h1>Quick replies{{ category() ? ' · ' + category()!.name : '' }}</h1>
+    <p class="muted">
+      Ready-to-send messages for tickets in this category. They fill the message box and can still be changed before
+      they are sent.
+    </p>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert error" role="alert">{{ error() }}</div>
+}
+
+@if (loading()) {
+  <p class="muted" role="status">Loading quick replies…</p>
+} @else if (!category()) {
+  <div class="empty">
+    <p class="empty-title">Category not found</p>
+    <p class="muted">It may have been deleted. <a class="text-link" routerLink="/categories">Back to the list</a>.</p>
+  </div>
+} @else {
+  <div class="qr-grid">
+    @for (col of columns; track col.audience) {
+      @let form = newForms[col.audience];
+      @let list = listFor(col.audience);
+      <section class="card qr-col" [attr.aria-labelledby]="'qr-title-' + col.audience">
+        <header class="acct-card-head">
+          <h2 [id]="'qr-title-' + col.audience">{{ col.title }}</h2>
+          <span class="chip">{{ list.length }}</span>
+        </header>
+        <p class="muted">{{ col.intro }}</p>
+        @if (col.audience === 'USER') {
+          <p class="quick-hint" role="note">
+            A user's message is read for wording that raises a ticket's priority (such as “urgent”, “payment” or
+            “crash”), so replies with such words are refused.
+          </p>
+        }
+
+        <form class="form qr-add" [formGroup]="form" (submit)="add($event, col.audience)" novalidate>
+          <label>
+            Name
+            <input formControlName="label" [attr.maxlength]="labelMax" placeholder="Short name shown in the list" />
+          </label>
+          <label>
+            Message
+            <textarea
+              formControlName="text"
+              rows="3"
+              [attr.maxlength]="textMax"
+              placeholder="The text that goes in the message box"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button type="submit" class="btn primary" [disabled]="busy() || form.invalid">Add reply</button>
+          </div>
+        </form>
+
+        @if (list.length === 0) {
+          <p class="muted qr-empty">No replies yet for this list.</p>
+        } @else {
+          <ul class="qr-list">
+            @for (r of list; track r.id) {
+              <li>
+                @if (editingId() === r.id) {
+                  <form class="form qr-edit" [formGroup]="editForm" (submit)="saveEdit($event, r)" novalidate>
+                    <label>
+                      Name
+                      <input formControlName="label" [attr.maxlength]="labelMax" (keydown.escape)="cancelEdit()" />
+                    </label>
+                    <label>
+                      Message
+                      <textarea formControlName="text" rows="4" [attr.maxlength]="textMax" (keydown.escape)="cancelEdit()"></textarea>
+                    </label>
+                    <div class="actions">
+                      <button type="submit" class="btn sm primary" [disabled]="busy() || editForm.invalid">Save</button>
+                      <button type="button" class="btn sm" (click)="cancelEdit()">Cancel</button>
+                    </div>
+                  </form>
+                } @else {
+                  <div class="qr-body">
+                    <strong class="qr-label">{{ r.label }}</strong>
+                    <p class="qr-text">{{ r.text }}</p>
+                  </div>
+                  @if (deletingId() === r.id) {
+                    <span class="category-actions">
+                      <span class="qr-confirm">Delete this reply?</span>
+                      <button type="button" class="btn sm danger" [disabled]="busy()" (click)="confirmDelete(r)">Yes, delete</button>
+                      <button type="button" class="btn sm" (click)="cancelDelete()">Cancel</button>
+                    </span>
+                  } @else {
+                    <span class="category-actions">
+                      <button type="button" class="btn sm" [attr.aria-label]="'Edit ' + r.label" (click)="startEdit(r)">Edit</button>
+                      <button type="button" class="btn sm" [attr.aria-label]="'Delete ' + r.label" (click)="askDelete(r)">Delete</button>
+                    </span>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  </div>
+}

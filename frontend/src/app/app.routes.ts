@@ -13,6 +13,13 @@ export const routes: Routes = [
   { path: '', component: TicketList, canActivate: [authGuard], title: 'Tickets' },
   { path: 'account', component: Account, canActivate: [authGuard], title: 'Account' },
   { path: 'categories', component: CategoryManager, canActivate: [adminGuard], title: 'Categories' },
+  {
+    path: 'categories/:id/quick-replies',
+    loadComponent: () =>
+      import('./categories/quick-reply-manager/quick-reply-manager').then((m) => m.QuickReplyManager),
+    canActivate: [adminGuard],
+    title: 'Quick replies',
+  },
   { path: 'tickets/:id', component: TicketDetail, canActivate: [authGuard], title: 'Ticket' },
   { path: 'login', component: Login, canActivate: [guestGuard], title: 'Sign in' },
   { path: 'register', component: Register, canActivate: [guestGuard], title: 'Create account' },

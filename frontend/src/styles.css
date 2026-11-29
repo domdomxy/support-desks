@@ -272,6 +272,11 @@ h2 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 600; line-height: 1.3; c
   width: 100%;
   padding: 1.5rem 1.75rem 3rem;
 }
+.container:has(app-account) {
+  max-width: none;
+  width: 100%;
+  padding: 1.5rem 1.75rem 3rem;
+}
 .container:has(app-ticket-detail) {
   max-width: none;
   width: 100%;
@@ -992,6 +997,8 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 .quick-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .quick-label { font-size: 0.88rem; font-weight: 600; }
 .quick-text { color: var(--muted); font-size: 0.82rem; }
+.quick-group { margin: 0.6rem 0 0.35rem; color: var(--muted); font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.quick-hint + .quick-group, .quick-intro + .quick-group { margin-top: 0; }
 .compact .quick-tray { margin: 0; max-height: 11rem; border-width: 1px 0 0; border-radius: 0; }
 /* in the small chat window the texts are cut to two lines, to leave room for the conversation */
 .compact .quick-text {
@@ -1761,8 +1768,7 @@ router-outlet + * { animation: fade-in 0.22s ease-out; }
 .acct-email { margin: 0.3rem 0 0; color: var(--on-console-muted); overflow-wrap: anywhere; }
 .acct-role { background: transparent; border-color: var(--signal); color: var(--signal); }
 
-.acct-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; margin-bottom: 1.25rem; }
-.acct-col { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.acct-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem; align-items: start; margin-bottom: 1.25rem; }
 .acct-card-head { display: flex; align-items: center; gap: 0.6rem; }
 .acct-card-head h2 { margin: 0; }
 .acct-empty { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.9rem 1rem; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--card-soft); color: var(--muted); }
@@ -1776,6 +1782,25 @@ router-outlet + * { animation: fade-in 0.22s ease-out; }
 .acct-danger > .btn { align-self: center; }
 
 @media (max-width: 688px) {
-  .acct-grid { grid-template-columns: 1fr; }
   .acct-hero { flex-wrap: wrap; }
+}
+
+/* ---------- Quick replies of a category (admin page) ---------- */
+
+.qr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.25rem; align-items: start; }
+.qr-col { min-width: 0; }
+.qr-add { margin: 0.9rem 0 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.qr-empty { margin: 0; }
+.qr-list { list-style: none; margin: 0; padding: 0; }
+.qr-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; }
+.qr-list li + li { border-top: 1px solid var(--line); }
+.qr-body { min-width: 0; flex: 1; }
+.qr-label { overflow-wrap: anywhere; }
+.qr-text { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.qr-list .category-actions { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.qr-confirm { font-size: 0.85rem; font-weight: 600; }
+.qr-edit { flex: 1; min-width: 0; }
+@media (max-width: 688px) {
+  .qr-list li { flex-direction: column; }
+  .qr-list .category-actions { justify-content: flex-start; }
 }

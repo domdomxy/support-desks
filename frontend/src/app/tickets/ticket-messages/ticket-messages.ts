@@ -7,6 +7,7 @@ import { Conversation, ConversationService } from '../../core/conversation.servi
 import { needsTimeSeparator, separatorLabel } from '../../core/chat-time';
 import { highlight, matcher } from '../../core/highlight';
 import { QuickReply, quickRepliesFor } from '../../core/quick-replies';
+import { QuickReplyService } from '../../core/quick-reply.service';
 import { errorMessage } from '../../core/http-error';
 import { NotificationService } from '../../core/notification.service';
 import { Status, TicketAttachment, TicketMessage } from '../../core/ticket.model';
@@ -54,6 +55,7 @@ export class TicketMessages {
   private readonly conversations = inject(ConversationService);
   private readonly ticketApi = inject(TicketService);
   private readonly notifications = inject(NotificationService);
+  private readonly quickReplyApi = inject(QuickReplyService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
   private readonly composerInput = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
@@ -67,6 +69,8 @@ export class TicketMessages {
   readonly ticketId = input.required<number>();
   /** The ticket's status: it decides which quick replies make sense, and whether sending reopens the ticket. */
   readonly status = input<Status | null>(null);
+  /** The ticket's category: it decides which category-specific quick replies are offered (none when uncategorized). */
+  readonly categoryId = input<number | null>(null);
   readonly closed = input(false);
   /** The requester deleted the ticket: an admin can read the conversation but not write in it. */
   readonly deleted = input(false);
@@ -82,6 +86,9 @@ export class TicketMessages {
   protected readonly quickSet = computed(() =>
     quickRepliesFor(this.me()?.role === 'ADMIN' ? 'ADMIN' : 'USER', this.status()),
   );
+  /** The ready-to-send messages that admins saved for this ticket's category, for this side of the conversation. */
+  protected readonly categoryReplies = signal<QuickReply[]>([]);
+  protected readonly hasQuickReplies = computed(() => this.categoryReplies().length > 0 || this.quickSet().replies.length > 0);
   protected readonly messages = computed(() => this.conversation()?.messages() ?? []);
   protected readonly highlight = highlight;
   protected readonly newTicketPhrase = NEW_TICKET_PHRASE;
@@ -158,6 +165,12 @@ export class TicketMessages {
       onCleanup(() => this.conversations.unwatch(id));
     });
 
+    // Load the quick replies of the ticket's category (again when the category changes).
+    effect(() => {
+      const id = this.categoryId();
+      untracked(() => this.loadCategoryReplies(id));
+    });
+
     // Keep the newest message in view whenever one arrives (from the poll or from either composer).
     effect(() => {
       if (this.messages().length > 0) this.scrollToEnd();
@@ -187,7 +200,25 @@ export class TicketMessages {
   }
 
   protected toggleQuickReplies(): void {
-    this.quickOpen.update((open) => !open);
+    const opening = !this.quickOpen();
+    this.quickOpen.set(opening);
+    // admins can edit the replies at any time: look again each time the list is opened
+    if (opening) this.loadCategoryReplies(this.categoryId());
+  }
+
+  /** A failure only means the category-specific replies are not offered; the general ones and typing still work. */
+  private loadCategoryReplies(categoryId: number | null): void {
+    if (categoryId === null) {
+      this.categoryReplies.set([]);
+      return;
+    }
+    const audience = this.me()?.role === 'ADMIN' ? 'ADMIN' : undefined;
+    this.quickReplyApi.list(categoryId, audience).subscribe({
+      next: (list) =>
+        // an admin asks for their own side only; a requester always gets theirs
+        this.categoryReplies.set(list.map((r) => ({ id: `category-${r.id}`, label: r.label, text: r.text }))),
+      error: () => this.categoryReplies.set([]),
+    });
   }
 
   /**
@@ -196,7 +227,9 @@ export class TicketMessages {
    */
   protected useQuickReply(reply: QuickReply): void {
     const typed = this.draft.value.replace(/\s+$/, '');
-    const text = typed ? `${typed}\n\n${reply.text}` : reply.text;
+    // a reply that ends with a colon waits for the person to finish it: leave a space to type after
+    const wanted = reply.text.endsWith(':') ? `${reply.text} ` : reply.text;
+    const text = typed ? `${typed}\n\n${wanted}` : wanted;
     this.quickOpen.set(false);
     if (text.length > MAX_MESSAGE_LENGTH) {
       this.sendError.set(`That reply would make your message longer than ${MAX_MESSAGE_LENGTH} characters.`);

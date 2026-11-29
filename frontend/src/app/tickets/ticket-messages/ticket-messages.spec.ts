@@ -496,6 +496,77 @@ describe('TicketMessages', () => {
     ]);
     expect(articles.map((a) => !!a.querySelector('.avatar'))).toEqual([true, true, false, false]);
   });
+
+  describe('quick replies of the ticket category', () => {
+    const adminSession = { token: 'x', user: { id: 1, name: 'Support Admin', email: 'admin@supportdesk.local', role: 'ADMIN' } };
+    const url = `${API_URL}/categories/3/quick-replies`;
+
+    function open(inputs: Record<string, unknown> = {}) {
+      const fixture = TestBed.createComponent(TicketMessages);
+      fixture.componentRef.setInput('ticketId', 7);
+      fixture.componentRef.setInput('status', 'IN_PROGRESS');
+      for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      return { fixture, root, http: TestBed.inject(HttpTestingController) };
+    }
+
+    const reply = (id: number, audience: string, label: string, text: string) => ({ id, categoryId: 3, audience, label, text });
+
+    it('asks for no replies when the ticket has no category', () => {
+      const { http } = open();
+      http.expectNone((r) => r.url.includes('/quick-replies'));
+    });
+
+    it('offers the replies of the category first, then the general ones, and puts the picked text in the box', () => {
+      const { fixture, root, http } = open({ categoryId: 3 });
+      const req = http.expectOne(url);
+      expect(req.request.params.has('audience')).toBe(false); // a requester always gets their own list
+      req.flush([reply(11, 'USER', 'Invoice number', 'The invoice number I am asking about is:')]);
+      fixture.detectChanges();
+
+      (root.querySelector('button.quick-btn') as HTMLButtonElement).click();
+      http.expectOne(url).flush([reply(11, 'USER', 'Invoice number', 'The invoice number I am asking about is:')]); // looked at again when opened
+      fixture.detectChanges();
+
+      expect(Array.from(root.querySelectorAll('.quick-group')).map((e) => e.textContent?.trim())).toEqual(['For this category', 'General']);
+      const labels = Array.from(root.querySelectorAll('.quick-label')).map((e) => e.textContent);
+      expect(labels[0]).toBe('Invoice number');
+      expect(labels).toContain('Ask for an update');
+
+      (root.querySelector('.quick-item') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      // a reply that ends with a colon leaves a space to type after it
+      expect((root.querySelector('textarea') as HTMLTextAreaElement).value).toBe('The invoice number I am asking about is: ');
+    });
+
+    it('asks for the support list when the person is an admin', () => {
+      localStorage.setItem('supportdesk.session', JSON.stringify(adminSession));
+      const { http } = open({ categoryId: 3 });
+      expect(http.expectOne((r) => r.url === url).request.params.get('audience')).toBe('ADMIN');
+    });
+
+    it('keeps the general replies when the category replies cannot be loaded', () => {
+      const { fixture, root, http } = open({ categoryId: 3 });
+      http.expectOne(url).flush({ message: 'nope' }, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      (root.querySelector('button.quick-btn') as HTMLButtonElement).click();
+      http.expectOne(url).flush({ message: 'nope' }, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(root.querySelector('.quick-group')).toBeNull();
+      expect(root.textContent).toContain('Ask for an update');
+    });
+
+    it('shows no button on a closed ticket, even when its category has replies', () => {
+      const { fixture, root, http } = open({ categoryId: 3, status: 'CLOSED', closed: true });
+      http.expectOne(url).flush([reply(12, 'USER', 'Hello', 'Hello there')]);
+      fixture.detectChanges();
+      // a closed ticket has no message box at all, so no button either
+      expect(root.querySelector('button.quick-btn')).toBeNull();
+    });
+  });
 });
 
 const closedMessage: TicketMessage = {

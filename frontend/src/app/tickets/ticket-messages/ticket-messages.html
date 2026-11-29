@@ -218,7 +218,43 @@
       </div>
     }
 
+    @if (quickOpen()) {
+      <div #quickTray class="quick-tray" role="group" aria-label="Quick replies" [id]="trayId">
+        <p class="quick-intro" [class.sr-only]="compact()">Pick a reply to put it in the message box. You can change it before you send it.</p>
+        @if (quickSet().hint; as hint) {
+          <p class="quick-hint" role="note">{{ hint }}</p>
+        }
+        <ul class="quick-list">
+          @for (reply of quickSet().replies; track reply.id) {
+            <li>
+              <button type="button" class="quick-item" (click)="useQuickReply(reply)">
+                <span class="quick-label">{{ reply.label }}</span>
+                <span class="quick-text">{{ reply.text }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
     <form class="composer" (submit)="onSubmit($event)">
+      @if (quickSet().replies.length > 0) {
+        <button
+          #quickToggle
+          type="button"
+          class="btn quick-btn"
+          aria-label="Quick replies"
+          title="Quick replies"
+          [attr.aria-expanded]="quickOpen()"
+          [attr.aria-controls]="trayId"
+          [disabled]="sending()"
+          (click)="toggleQuickReplies()"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+          </svg>
+        </button>
+      }
       <input
         #fileInput
         type="file"

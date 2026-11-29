@@ -67,6 +67,130 @@ describe('TicketMessages', () => {
     expect(root.textContent).toContain('Thanks!');
   });
 
+  describe('quick replies', () => {
+    function open(inputs: Record<string, unknown> = {}) {
+      const fixture = TestBed.createComponent(TicketMessages);
+      fixture.componentRef.setInput('ticketId', 7);
+      for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const toggle = () => root.querySelector('button.quick-btn') as HTMLButtonElement;
+      const item = (label: string) =>
+        Array.from(root.querySelectorAll('.quick-item')).find((b) => b.querySelector('.quick-label')?.textContent === label) as HTMLButtonElement;
+      const box = () => root.querySelector('textarea') as HTMLTextAreaElement;
+      return { fixture, root, toggle, item, box, http: TestBed.inject(HttpTestingController) };
+    }
+
+    it('starts closed and opens from the lightning button', () => {
+      const { fixture, root, toggle } = open({ status: 'IN_PROGRESS' });
+      expect(root.querySelector('.quick-tray')).toBeNull();
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+      toggle().click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('.quick-tray')).not.toBeNull();
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(toggle().getAttribute('aria-controls')).toBe(root.querySelector('.quick-tray')?.id);
+    });
+
+    it('offers the requester replies that match the status of the ticket', () => {
+      const { fixture, root, toggle } = open({ status: 'IN_PROGRESS' });
+      toggle().click();
+      fixture.detectChanges();
+
+      expect(root.textContent).toContain('Ask for an update');
+      expect(root.textContent).not.toContain('Acknowledge'); // that one is for support
+      expect(root.querySelector('.quick-hint')).toBeNull();
+    });
+
+    it('warns the requester on a resolved ticket that a message reopens it', () => {
+      const { fixture, root, toggle } = open({ status: 'RESOLVED' });
+      toggle().click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('.quick-hint')?.textContent).toContain('reopens');
+      expect(root.textContent).toContain('It is still happening');
+      expect(root.textContent).not.toContain('Say thanks');
+    });
+
+    it('puts the chosen reply in the message box without sending it', () => {
+      const { fixture, root, toggle, item, box, http } = open({ status: 'IN_PROGRESS' });
+      toggle().click();
+      fixture.detectChanges();
+
+      item('Ask for an update').click();
+      fixture.detectChanges();
+
+      expect(box().value).toBe('Hello, is there any update on my ticket? Thank you for your help.');
+      expect(root.querySelector('.quick-tray')).toBeNull(); // the list closes
+      http.expectNone({ method: 'POST', url: `${API_URL}/tickets/7/messages` }); // nothing is sent by itself
+      expect((root.querySelector('button.send-btn') as HTMLButtonElement).disabled).toBe(false); // but it can be sent
+    });
+
+    it('adds the reply after what is already typed', () => {
+      const { fixture, toggle, item, box } = open({ status: 'IN_PROGRESS' });
+      box().value = 'My order number is 4521.';
+      box().dispatchEvent(new Event('input'));
+      toggle().click();
+      fixture.detectChanges();
+
+      item('Say thanks').click();
+      fixture.detectChanges();
+
+      expect(box().value).toBe('My order number is 4521.\n\nThank you for your help.');
+    });
+
+    it('does not squeeze in a reply that would pass the 2000 character limit', () => {
+      const { fixture, root, toggle, item, box } = open({ status: 'IN_PROGRESS' });
+      const long = 'a'.repeat(1990);
+      box().value = long;
+      box().dispatchEvent(new Event('input'));
+      toggle().click();
+      fixture.detectChanges();
+
+      item('Say thanks').click();
+      fixture.detectChanges();
+
+      expect(box().value).toBe(long);
+      expect(root.querySelector('.alert.error')?.textContent).toContain('longer than 2000 characters');
+    });
+
+    it('closes on Escape and on a click elsewhere', () => {
+      const { fixture, root, toggle } = open({ status: 'IN_PROGRESS' });
+      toggle().click();
+      fixture.detectChanges();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(root.querySelector('.quick-tray')).toBeNull();
+
+      toggle().click();
+      fixture.detectChanges();
+      document.body.click();
+      fixture.detectChanges();
+      expect(root.querySelector('.quick-tray')).toBeNull();
+    });
+
+    it('offers support its own replies, and says that a first reply moves a new ticket to In progress', () => {
+      localStorage.setItem(
+        'supportdesk.session',
+        JSON.stringify({ token: 'x', user: { id: 1, name: 'Support Admin', email: 'admin@example.com', role: 'ADMIN' } }),
+      );
+      const { fixture, root, toggle } = open({ status: 'NEW' });
+      toggle().click();
+      fixture.detectChanges();
+
+      expect(root.textContent).toContain('Acknowledge');
+      expect(root.textContent).not.toContain('Ask for an update');
+      expect(root.querySelector('.quick-hint')?.textContent).toContain('In progress');
+    });
+
+    it('is not offered when the ticket is closed or deleted, because nobody can write', () => {
+      expect(open({ status: 'CLOSED', closed: true }).toggle()).toBeNull();
+      expect(open({ status: 'NEW', deleted: true }).toggle()).toBeNull();
+    });
+  });
+
   it('turns off the form when the ticket is closed', () => {
     const fixture = TestBed.createComponent(TicketMessages);
     fixture.componentRef.setInput('ticketId', 7);

@@ -944,9 +944,63 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
   overflow-y: hidden;
 }
 .composer .send-btn,
-.composer .attach-btn { flex: none; width: 2.625rem; height: 2.625rem; padding: 0; }
+.composer .attach-btn,
+.composer .quick-btn { flex: none; width: 2.625rem; height: 2.625rem; padding: 0; }
 .composer .send-btn svg,
-.composer .attach-btn svg { width: 1.15rem; height: 1.15rem; }
+.composer .attach-btn svg,
+.composer .quick-btn svg { width: 1.15rem; height: 1.15rem; }
+.composer .quick-btn[aria-expanded='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+
+/* ---------- Quick replies: ready-to-send messages above the composer ---------- */
+
+.quick-tray {
+  margin-top: 0.9rem;
+  padding: 0.7rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--card-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+.quick-intro { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.85rem; }
+.quick-hint {
+  margin: 0 0 0.6rem;
+  padding: 0.4rem 0.65rem;
+  border-left: 3px solid var(--high);
+  background: color-mix(in srgb, var(--high) 9%, var(--card));
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.quick-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.quick-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.quick-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+.quick-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.quick-label { font-size: 0.88rem; font-weight: 600; }
+.quick-text { color: var(--muted); font-size: 0.82rem; }
+.compact .quick-tray { margin: 0; max-height: 11rem; border-width: 1px 0 0; border-radius: 0; }
+/* in the small chat window the texts are cut to two lines, to leave room for the conversation */
+.compact .quick-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 
 .pending-attachments,
 .message-attachments {

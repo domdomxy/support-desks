@@ -6,9 +6,10 @@ import { AuthService } from '../../core/auth.service';
 import { Conversation, ConversationService } from '../../core/conversation.service';
 import { needsTimeSeparator, separatorLabel } from '../../core/chat-time';
 import { highlight, matcher } from '../../core/highlight';
+import { QuickReply, quickRepliesFor } from '../../core/quick-replies';
 import { errorMessage } from '../../core/http-error';
 import { NotificationService } from '../../core/notification.service';
-import { TicketAttachment, TicketMessage } from '../../core/ticket.model';
+import { Status, TicketAttachment, TicketMessage } from '../../core/ticket.model';
 import { RichText } from '../../shared/rich-text/rich-text';
 import { ATTACHMENT_ACCEPT, attachmentTypeError } from '../../core/attachment-rules';
 import { TicketService } from '../../core/ticket.service';
@@ -26,6 +27,9 @@ const NEW_MESSAGE_TOLERANCE_MS = 2000;
 /** In the automated "ticket closed" message, this phrase becomes a link that opens the create-ticket panel. */
 const NEW_TICKET_PHRASE = 'create a new ticket';
 
+/** The longest message the server accepts. */
+const MAX_MESSAGE_LENGTH = 2000;
+
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -38,20 +42,31 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
   selector: 'app-ticket-messages',
   imports: [ReactiveFormsModule, RouterLink, DatePipe, TimeAgoPipe, RichText],
   templateUrl: './ticket-messages.html',
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'onEscape()',
+  },
 })
 export class TicketMessages {
+  /** Gives every conversation on screen its own id for the quick replies list (the page and a chat window can show one ticket twice). */
+  private static nextTrayId = 0;
+
   private readonly conversations = inject(ConversationService);
   private readonly ticketApi = inject(TicketService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
   private readonly composerInput = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
+  private readonly quickToggle = viewChild<ElementRef<HTMLButtonElement>>('quickToggle');
+  private readonly quickTray = viewChild<ElementRef<HTMLElement>>('quickTray');
   private readonly conversation = signal<Conversation | null>(null);
   private readonly sendError = signal<string | null>(null);
   private readonly requestedMediaIds = new Set<number>();
   private readonly createdObjectUrls: string[] = [];
 
   readonly ticketId = input.required<number>();
+  /** The ticket's status: it decides which quick replies make sense, and whether sending reopens the ticket. */
+  readonly status = input<Status | null>(null);
   readonly closed = input(false);
   /** The requester deleted the ticket: an admin can read the conversation but not write in it. */
   readonly deleted = input(false);
@@ -61,6 +76,12 @@ export class TicketMessages {
   readonly query = input('');
 
   protected readonly me = inject(AuthService).user;
+  protected readonly trayId = `quick-replies-${TicketMessages.nextTrayId++}`;
+  protected readonly quickOpen = signal(false);
+  /** Ready-to-send messages for this side of the conversation, given the ticket's status. */
+  protected readonly quickSet = computed(() =>
+    quickRepliesFor(this.me()?.role === 'ADMIN' ? 'ADMIN' : 'USER', this.status()),
+  );
   protected readonly messages = computed(() => this.conversation()?.messages() ?? []);
   protected readonly highlight = highlight;
   protected readonly newTicketPhrase = NEW_TICKET_PHRASE;
@@ -123,7 +144,7 @@ export class TicketMessages {
 
   protected readonly draft = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.maxLength(2000)],
+    validators: [Validators.maxLength(MAX_MESSAGE_LENGTH)],
   });
 
   constructor() {
@@ -163,6 +184,50 @@ export class TicketMessages {
     if (key.shiftKey || key.ctrlKey || key.metaKey) return;
     event.preventDefault();
     this.send();
+  }
+
+  protected toggleQuickReplies(): void {
+    this.quickOpen.update((open) => !open);
+  }
+
+  /**
+   * Puts a ready-made reply in the message box, after whatever is already typed, and leaves the sending to the
+   * person: they can still change it. It never sends by itself.
+   */
+  protected useQuickReply(reply: QuickReply): void {
+    const typed = this.draft.value.replace(/\s+$/, '');
+    const text = typed ? `${typed}\n\n${reply.text}` : reply.text;
+    this.quickOpen.set(false);
+    if (text.length > MAX_MESSAGE_LENGTH) {
+      this.sendError.set(`That reply would make your message longer than ${MAX_MESSAGE_LENGTH} characters.`);
+      return;
+    }
+    this.sendError.set(null);
+    this.draft.setValue(text);
+    this.draft.markAsDirty();
+    this.draftText.set(text);
+    // once the box has the new text: grow it to fit, and put the cursor at the end so typing can continue
+    setTimeout(() => {
+      const box = this.composerInput()?.nativeElement;
+      if (!box) return;
+      this.resizeComposer();
+      box.focus();
+      box.setSelectionRange(text.length, text.length);
+    });
+  }
+
+  protected onDocumentClick(event: Event): void {
+    if (!this.quickOpen()) return;
+    const target = event.target as Node;
+    if (this.quickTray()?.nativeElement.contains(target) || this.quickToggle()?.nativeElement.contains(target)) return;
+    this.quickOpen.set(false);
+  }
+
+  /** Escape closes the list and gives the focus back to the button that opened it. */
+  protected onEscape(): void {
+    if (!this.quickOpen()) return;
+    this.quickOpen.set(false);
+    this.quickToggle()?.nativeElement.focus();
   }
 
   protected onInput(): void {

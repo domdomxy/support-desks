@@ -29,6 +29,7 @@
   <label>
     What happened?
     <textarea formControlName="description" rows="8"></textarea>
+    <span class="muted">Links you paste become clickable. To name one, write [label](https://example.com).</span>
     @if (showError('description')) {
       <span class="field-error">The description needs 10 to 2000 characters.</span>
     }

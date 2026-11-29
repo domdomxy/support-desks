@@ -34,9 +34,7 @@
           </div>
         </div>
         <ul class="account-panel-list">
-          @if (user.role === 'USER') {
-            <li><a routerLink="/account" (click)="close()">Account</a></li>
-          }
+          <li><a routerLink="/account" (click)="close()">Account</a></li>
           <li><button type="button" (click)="signOut()">Sign out</button></li>
         </ul>
       </div>

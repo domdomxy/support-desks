@@ -211,7 +211,7 @@
               <td colspan="8">
                 <div class="detail-body">
                   <h3>Description</h3>
-                  <p class="description">@for (s of highlight(t.description, searchTerm()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
+                  <p class="description"><app-rich-text [text]="t.description" [query]="searchTerm()" /></p>
 
                   <div class="detail-actions">
                     @if (deletingId() === t.id) {

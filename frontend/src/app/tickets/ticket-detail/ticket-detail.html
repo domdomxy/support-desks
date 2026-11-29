@@ -46,7 +46,7 @@
 
       <section class="card">
         <h2>Description</h2>
-        <p class="description">@for (s of highlight(d.ticket.description, search()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
+        <p class="description"><app-rich-text [text]="d.ticket.description" [query]="search()" /></p>
       </section>
     </div>
 

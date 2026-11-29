@@ -43,7 +43,7 @@
               <span class="automated-tag">Automated message</span>
               <span class="muted" [title]="m.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ m.createdAt | timeAgo }}</span>
             </header>
-            <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
+            <p><app-rich-text [text]="m.body" [query]="query()" /></p>
           </article>
         } @else {
           <article [class]="'message ' + (m.authorId === me()?.id ? 'mine' : 'theirs')">
@@ -57,7 +57,7 @@
                 <span class="muted" [title]="m.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ m.createdAt | timeAgo }}</span>
               </header>
               @if (m.body) {
-                <p>@for (s of highlight(m.body, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</p>
+                <p><app-rich-text [text]="m.body" [query]="query()" /></p>
               }
 
               @let media = mediaAttachments(m.attachments);

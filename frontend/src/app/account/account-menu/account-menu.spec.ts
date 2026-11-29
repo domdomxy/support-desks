@@ -38,7 +38,7 @@ describe('AccountMenu', () => {
     expect(root.textContent).toContain('amira@example.com');
   });
 
-  it('offers the account page to users but not to admins', async () => {
+  it('offers the account page to users and to admins', async () => {
     const user = await setup('USER');
     trigger(user.root).click();
     user.fixture.detectChanges();
@@ -50,7 +50,7 @@ describe('AccountMenu', () => {
     const admin = await setup('ADMIN');
     trigger(admin.root).click();
     admin.fixture.detectChanges();
-    expect(admin.root.querySelector('a[href="/account"]')).toBeNull();
+    expect(admin.root.querySelector('a[href="/account"]')).not.toBeNull();
     expect(admin.root.textContent).toContain('Sign out');
   });
 

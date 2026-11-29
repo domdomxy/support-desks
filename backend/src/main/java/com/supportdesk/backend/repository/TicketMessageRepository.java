@@ -13,6 +13,11 @@ public interface TicketMessageRepository extends JpaRepository<TicketMessage, Lo
 
     List<TicketMessage> findByTicketIdOrderByCreatedAtAscIdAsc(Long ticketId);
 
+    /** Used when a user changes their name: messages carry a copy of the author's name. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update TicketMessage m set m.authorName = :name where m.authorId = :authorId")
+    int updateAuthorName(@Param("authorId") Long authorId, @Param("name") String name);
+
     /** Used when an account is deleted: the conversations of its tickets go with them. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from TicketMessage m where m.ticketId in :ticketIds")

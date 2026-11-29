@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ConversationService } from '../../core/conversation.service';
-import { highlight } from '../../core/highlight';
+import { RichText } from '../../shared/rich-text/rich-text';
 import { errorMessage } from '../../core/http-error';
 import { PRIORITIES, Priority, STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
@@ -13,7 +13,7 @@ import { TicketMessages } from '../ticket-messages/ticket-messages';
 
 @Component({
   selector: 'app-ticket-detail',
-  imports: [RouterLink, DatePipe, TimeAgoPipe, TicketMessages],
+  imports: [RouterLink, DatePipe, TimeAgoPipe, TicketMessages, RichText],
   templateUrl: './ticket-detail.html',
 })
 export class TicketDetail implements OnInit {
@@ -28,7 +28,6 @@ export class TicketDetail implements OnInit {
   protected readonly track = STATUSES;
   protected readonly priorities = PRIORITIES;
   protected readonly categoryLabel = categoryLabel;
-  protected readonly highlight = highlight;
   /** What the person is looking for in this ticket: its description and its conversation. */
   protected readonly search = signal('');
   protected readonly details = signal<TicketDetails | null>(null);

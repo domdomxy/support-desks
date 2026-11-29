@@ -26,6 +26,11 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     @Query("delete from Ticket t where t.ownerId = :ownerId")
     int deleteAllByOwnerId(@Param("ownerId") Long ownerId);
 
+    /** Used when a user edits their profile: tickets carry a copy of the requester's name and e-mail. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Ticket t set t.requesterName = :name, t.requesterEmail = :email where t.ownerId = :ownerId")
+    int updateRequester(@Param("ownerId") Long ownerId, @Param("name") String name, @Param("email") String email);
+
     /** Used when an admin deletes a category: its tickets stay, without a category. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Ticket t set t.category = null where t.category.id = :categoryId")

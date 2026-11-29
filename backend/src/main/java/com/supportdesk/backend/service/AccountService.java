@@ -2,6 +2,9 @@ package com.supportdesk.backend.service;
 
 import com.supportdesk.backend.domain.Role;
 import com.supportdesk.backend.domain.User;
+import com.supportdesk.backend.dto.UpdateProfileRequest;
+import com.supportdesk.backend.dto.UserResponse;
+import com.supportdesk.backend.exception.ConflictException;
 import com.supportdesk.backend.exception.ForbiddenException;
 import com.supportdesk.backend.exception.UnauthorizedException;
 import com.supportdesk.backend.repository.NotificationRepository;
@@ -15,9 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Account deletion. Tickets, messages, history and notifications refer to the user by plain ids
+ * Profile editing and account deletion. Tickets, messages, history and notifications refer to the user by plain ids
  * (there are no foreign keys), so nothing is removed automatically: everything that belongs to the
  * account is deleted here, in one transaction. Either all of it goes or none of it does.
  */
@@ -40,6 +44,55 @@ public class AccountService {
         this.history = history;
         this.notifications = notifications;
         this.hasher = hasher;
+    }
+
+    /**
+     * Changes the caller's own name and e-mail. Admins cannot: their profile is read-only. Changing the
+     * e-mail needs the current password (403 when wrong, not 401, so the app does not sign the user out).
+     * Tickets and messages keep a copy of the name (and the tickets of the e-mail), so those copies are
+     * updated in the same transaction; otherwise old conversations would show a name that no longer exists.
+     */
+    @Transactional
+    public UserResponse updateProfile(AuthUser caller, UpdateProfileRequest request) {
+        User user = users.findById(caller.id())
+                .orElseThrow(() -> new UnauthorizedException("This account no longer exists"));
+
+        if (user.getRole() == Role.ADMIN) {
+            throw new ForbiddenException("Admin profiles cannot be edited");
+        }
+
+        String name = request.name().trim().replaceAll("\\s+", " ");
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        boolean nameChanged = !name.equals(user.getName());
+        boolean emailChanged = !email.equals(user.getEmail());
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("Name cannot be blank");
+        }
+        if (!nameChanged && !emailChanged) {
+            return UserResponse.from(user);
+        }
+
+        if (emailChanged) {
+            String password = request.currentPassword();
+            if (password == null || password.isEmpty()) {
+                throw new IllegalArgumentException("Enter your current password to change your email");
+            }
+            if (!hasher.verify(password, user.getPasswordHash())) {
+                throw new ForbiddenException("Incorrect password");
+            }
+            if (users.existsByEmail(email)) {
+                throw new ConflictException("An account with this email already exists");
+            }
+        }
+
+        user.setName(name);
+        user.setEmail(email);
+        users.saveAndFlush(user);
+        tickets.updateRequester(user.getId(), name, email);
+        if (nameChanged) {
+            messages.updateAuthorName(user.getId(), name);
+        }
+        return UserResponse.from(user);
     }
 
     /**

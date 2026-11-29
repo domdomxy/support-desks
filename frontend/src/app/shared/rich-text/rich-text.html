@@ -1,0 +1,1 @@
+@for (s of segments(); track $index) {@if (s.href) {<a class="text-link" [href]="s.href" [title]="s.href" target="_blank" rel="noopener noreferrer nofollow">@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}</a>} @else if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}

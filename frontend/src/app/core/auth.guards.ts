@@ -14,14 +14,6 @@ export const guestGuard: CanActivateFn = () => {
   return auth.isLoggedIn() ? inject(Router).createUrlTree(['/']) : true;
 };
 
-/** Only for normal users: admins process tickets, they do not create them. */
-export const userGuard: CanActivateFn = () => {
-  const auth = inject(AuthService);
-  const router = inject(Router);
-  if (!auth.isLoggedIn()) return router.createUrlTree(['/login']);
-  return auth.isAdmin() ? router.createUrlTree(['/']) : true;
-};
-
 /** Only for admins (managing categories). Everybody else goes back to the ticket list. */
 export const adminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);

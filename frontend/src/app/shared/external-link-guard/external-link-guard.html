@@ -1,0 +1,33 @@
+@if (pending(); as link) {
+  <div class="link-guard" (click)="cancel()">
+    <div
+      #dialog
+      class="link-guard-card"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="link-guard-title"
+      aria-describedby="link-guard-url"
+      (click)="$event.stopPropagation()"
+      (keydown)="onKeydown($event)"
+    >
+      <h2 id="link-guard-title">Leaving Support desk?</h2>
+      <p>
+        This link goes to <strong class="link-guard-host">{{ link.hostname }}</strong>, a site we don’t control.
+        Only continue if you trust whoever sent it.
+      </p>
+      <p id="link-guard-url" class="link-guard-url">{{ link.href }}</p>
+
+      @if (canTrust()) {
+        <label class="check-row">
+          <input type="checkbox" [checked]="trustChecked()" (change)="trustChecked.set($any($event.target).checked)" />
+          <span>Trust links from <strong>{{ link.hostname }}</strong> from now on</span>
+        </label>
+      }
+
+      <div class="actions">
+        <button type="button" class="btn primary" (click)="confirm()">Continue to site</button>
+        <button type="button" class="btn" data-autofocus (click)="cancel()">Stay here</button>
+      </div>
+    </div>
+  </div>
+}

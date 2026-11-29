@@ -35,6 +35,7 @@ export class AuthService {
   readonly token = computed(() => this.session()?.token ?? null);
   readonly isLoggedIn = computed(() => this.session() !== null);
   readonly isAdmin = computed(() => this.session()?.user.role === 'ADMIN');
+  readonly trustedHosts = computed(() => this.session()?.user.trustedHosts ?? []);
 
   /** True after the server rejected our token, so the login page can explain why we are there. */
   readonly sessionExpired = signal(false);
@@ -69,6 +70,22 @@ export class AuthService {
     );
   }
 
+  /** Saves the signed-in user's own name and e-mail (normal users only). The password is needed only to change the e-mail. */
+  updateProfile(name: string, email: string, currentPassword: string | null): Observable<User> {
+    return this.http.patch<User>(`${API_URL}/auth/me`, { name, email, currentPassword }).pipe(
+      tap((user) => {
+        const current = this.session();
+        if (current) this.save({ ...current, user });
+      }),
+    );
+  }
+
+  /** Keeps the account's trusted sites in step with what the server just answered. */
+  setTrustedHosts(hosts: string[]): void {
+    const current = this.session();
+    if (current) this.save({ ...current, user: { ...current.user, trustedHosts: hosts } });
+  }
+
   logout(): void {
     this.clear();
     this.router.navigate(['/login']);
@@ -81,10 +98,13 @@ export class AuthService {
   }
 
   private start(res: AuthResponse): void {
-    const session: Session = { token: res.token, user: res.user };
-    this.session.set(session);
+    this.save({ token: res.token, user: res.user });
     this.sessionExpired.set(false);
     this.accountDeleted.set(false);
+  }
+
+  private save(session: Session): void {
+    this.session.set(session);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     } catch {

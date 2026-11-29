@@ -8,6 +8,7 @@ import { highlight, matcher } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
 import { NotificationService } from '../../core/notification.service';
 import { TicketAttachment, TicketMessage } from '../../core/ticket.model';
+import { RichText } from '../../shared/rich-text/rich-text';
 import { ATTACHMENT_ACCEPT, attachmentTypeError } from '../../core/attachment-rules';
 import { TicketService } from '../../core/ticket.service';
 import { TimeAgoPipe } from '../../core/time-ago.pipe';
@@ -31,7 +32,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
  */
 @Component({
   selector: 'app-ticket-messages',
-  imports: [ReactiveFormsModule, DatePipe, TimeAgoPipe],
+  imports: [ReactiveFormsModule, DatePipe, TimeAgoPipe, RichText],
   templateUrl: './ticket-messages.html',
 })
 export class TicketMessages {

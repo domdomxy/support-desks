@@ -1,41 +1,159 @@
-<div class="page-head">
-  <div>
-    <h1>Account</h1>
-    @if (auth.user(); as user) {
-      <p class="muted">{{ user.name }} · {{ user.email }}</p>
+<section class="acct-hero" aria-label="Your profile">
+  @if (auth.user(); as user) {
+    <span class="avatar acct-avatar" aria-hidden="true">{{ user.name.charAt(0) }}</span>
+    <div class="acct-identity">
+      <p class="acct-kicker">Account</p>
+      <h1>{{ user.name }}</h1>
+      <p class="acct-email">{{ user.email }}</p>
+    </div>
+    <span class="role acct-role">{{ user.role === 'ADMIN' ? 'admin' : 'user' }}</span>
+  }
+</section>
+
+<div class="acct-grid">
+  <section class="card acct-profile" aria-labelledby="profile-title">
+    <h2 id="profile-title">Profile</h2>
+
+    @if (isAdmin()) {
+      @if (auth.user(); as user) {
+        <dl class="details">
+          <div><dt>Name</dt><dd>{{ user.name }}</dd></div>
+          <div><dt>Email</dt><dd>{{ user.email }}</dd></div>
+          <div><dt>Role</dt><dd>Administrator</dd></div>
+        </dl>
+      }
+      <p class="muted">Administrator profiles can’t be edited. You can still manage your trusted sites.</p>
+    } @else {
+      @if (profileError()) {
+        <div class="alert error" role="alert">{{ profileError() }}</div>
+      }
+      @if (profileSaved()) {
+        <div class="alert success" role="status">Profile updated.</div>
+      }
+
+      <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="form" novalidate>
+        <label>
+          Name
+          <input formControlName="name" type="text" autocomplete="name" maxlength="100" />
+          @if (profileForm.controls.name.invalid && profileForm.controls.name.touched) {
+            <span class="field-error">Enter your name (up to 100 characters).</span>
+          }
+        </label>
+
+        <label>
+          Email
+          <input formControlName="email" type="email" autocomplete="email" maxlength="150" />
+          @if (profileForm.controls.email.invalid && profileForm.controls.email.touched) {
+            <span class="field-error">Enter a valid email address.</span>
+          }
+        </label>
+
+        @if (emailChanged()) {
+          <label>
+            Current password
+            <input formControlName="currentPassword" type="password" autocomplete="current-password" />
+            <span class="muted">Needed to change your email, since you sign in with it.</span>
+          </label>
+        }
+
+        <div class="actions">
+          <button type="submit" class="btn primary" [disabled]="!profileChanged() || profileSaving()">
+            {{ profileSaving() ? 'Saving…' : 'Save changes' }}
+          </button>
+          <button type="button" class="btn" [disabled]="!profileChanged() || profileSaving()" (click)="resetProfile()">
+            Discard
+          </button>
+        </div>
+      </form>
     }
-  </div>
+  </section>
+
+  <section class="card acct-trusted" aria-labelledby="trusted-title">
+    <header class="acct-card-head">
+      <h2 id="trusted-title">Trusted sites</h2>
+      @if (trustedHosts().length > 0) {
+        <span class="chip">{{ trustedHosts().length }}</span>
+      }
+    </header>
+    <p>
+      Links to other sites ask “Leaving Support desk?” first. Sites you trust open straight away, on every device you
+      sign in on.
+    </p>
+
+    @if (trustedError()) {
+      <div class="alert error" role="alert">{{ trustedError() }}</div>
+    }
+
+    @if (trustedHosts().length === 0) {
+      <div class="acct-empty">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+          <path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c2.5 2.4 3.8 5.4 3.8 9s-1.3 6.6-3.8 9m0-18C9.5 5.4 8.2 8.4 8.2 12s1.3 6.6 3.8 9M3.5 9h17M3.5 15h17" />
+        </svg>
+        <p class="muted">No trusted sites yet. Tick “Trust links from this site” the next time the prompt appears.</p>
+      </div>
+    } @else {
+      <ul class="trusted-list">
+        @for (host of trustedHosts(); track host) {
+          <li>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" class="trusted-icon">
+              <path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c2.5 2.4 3.8 5.4 3.8 9s-1.3 6.6-3.8 9m0-18C9.5 5.4 8.2 8.4 8.2 12s1.3 6.6 3.8 9M3.5 9h17M3.5 15h17" />
+            </svg>
+            <span class="trusted-host">{{ host }}</span>
+            <button
+              type="button"
+              class="btn sm"
+              [disabled]="trustedBusy()"
+              [attr.aria-label]="'Stop trusting ' + host"
+              (click)="revokeHost(host)"
+            >
+              Remove
+            </button>
+          </li>
+        }
+      </ul>
+      <div class="actions">
+        <button type="button" class="btn sm" [disabled]="trustedBusy()" (click)="revokeAllHosts()">Remove all</button>
+      </div>
+    }
+  </section>
+
 </div>
 
-<section class="card danger-zone form-card" aria-labelledby="delete-title">
-  <h2 id="delete-title">Delete account</h2>
-  <p>
-    This permanently deletes your account <strong>and all of your tickets</strong>, including their messages and
-    history. It cannot be undone.
-  </p>
+@if (!isAdmin()) {
+<section class="card danger-zone acct-danger" aria-labelledby="delete-title">
+  <div class="acct-danger-text">
+    <h2 id="delete-title">Delete account</h2>
+    <p>
+      This permanently deletes your account <strong>and all of your tickets</strong>, including their messages and
+      history. It cannot be undone.
+    </p>
+  </div>
 
   @if (!confirming()) {
     <button type="button" class="btn danger" (click)="askDelete()">Delete my account</button>
   } @else {
-    @if (error()) {
-      <div class="alert error" role="alert">{{ error() }}</div>
-    }
+    <div class="acct-danger-form">
+      @if (error()) {
+        <div class="alert error" role="alert">{{ error() }}</div>
+      }
 
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form">
-      <label>
-        Enter your password to confirm
-        <input formControlName="password" type="password" autocomplete="current-password" />
-        @if (form.controls.password.invalid && form.controls.password.touched) {
-          <span class="field-error">Enter your password.</span>
-        }
-      </label>
+      <form [formGroup]="form" (ngSubmit)="submit()" class="form">
+        <label>
+          Enter your password to confirm
+          <input formControlName="password" type="password" autocomplete="current-password" />
+          @if (form.controls.password.invalid && form.controls.password.touched) {
+            <span class="field-error">Enter your password.</span>
+          }
+        </label>
 
-      <div class="actions">
-        <button type="submit" class="btn danger" [disabled]="submitting()">
-          {{ submitting() ? 'Deleting…' : 'Yes, delete everything' }}
-        </button>
-        <button type="button" class="btn" [disabled]="submitting()" (click)="cancel()">Cancel</button>
-      </div>
-    </form>
+        <div class="actions">
+          <button type="submit" class="btn danger" [disabled]="submitting()">
+            {{ submitting() ? 'Deleting…' : 'Yes, delete everything' }}
+          </button>
+          <button type="button" class="btn" [disabled]="submitting()" (click)="cancel()">Cancel</button>
+        </div>
+      </form>
+    </div>
   }
 </section>
+}

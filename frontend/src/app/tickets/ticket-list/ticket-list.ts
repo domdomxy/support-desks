@@ -8,6 +8,7 @@ import { CategoryService } from '../../core/category.service';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { NotificationService } from '../../core/notification.service';
 import { highlight } from '../../core/highlight';
+import { RichText } from '../../shared/rich-text/rich-text';
 import { errorMessage } from '../../core/http-error';
 import { SidePanel } from '../../shared/side-panel/side-panel';
 import { TicketForm } from '../ticket-form/ticket-form';
@@ -28,7 +29,7 @@ const PAGE_SIZES = [10, 25, 50];
 
 @Component({
   selector: 'app-ticket-list',
-  imports: [RouterLink, DatePipe, TimeAgoPipe, SidePanel, TicketForm],
+  imports: [RouterLink, DatePipe, TimeAgoPipe, SidePanel, TicketForm, RichText],
   templateUrl: './ticket-list.html',
 })
 export class TicketList implements OnInit {

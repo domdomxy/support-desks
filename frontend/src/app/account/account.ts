@@ -7,7 +7,7 @@ import { errorMessage } from '../core/http-error';
 import { TrustedHostsService } from '../core/trusted-hosts.service';
 
 /**
- * The signed-in user's account page. A normal user can edit their name and e-mail, manage the sites trusted to
+ * The signed-in user's account page. A normal user can edit their name and e-mail, change their password, manage the sites trusted to
  * open without a prompt, and delete the account. An admin sees their profile read-only (the server refuses to
  * change it) and can only manage trusted sites.
  */
@@ -42,6 +42,15 @@ export class Account {
   protected readonly profileSaving = signal(false);
   protected readonly profileSaved = signal(false);
   protected readonly profileError = signal<string | null>(null);
+
+  protected readonly passwordForm = this.fb.group({
+    currentPassword: ['', [Validators.required, Validators.maxLength(100)]],
+    newPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
+    confirm: ['', [Validators.required]],
+  });
+  protected readonly passwordSaving = signal(false);
+  protected readonly passwordSaved = signal(false);
+  protected readonly passwordError = signal<string | null>(null);
 
   protected readonly trustedHosts = this.trusted.hosts;
   protected readonly trustedError = signal<string | null>(null);
@@ -87,6 +96,39 @@ export class Account {
     this.profileForm.reset({ name: user?.name ?? '', email: user?.email ?? '', currentPassword: '' });
     this.profileError.set(null);
     this.profileSaved.set(false);
+  }
+
+  protected showPasswordError(name: 'currentPassword' | 'newPassword'): boolean {
+    const control = this.passwordForm.controls[name];
+    return control.invalid && (control.touched || control.dirty);
+  }
+
+  protected passwordMismatch(): boolean {
+    const { newPassword, confirm } = this.passwordForm.getRawValue();
+    return this.passwordForm.controls.confirm.dirty && confirm !== '' && newPassword !== confirm;
+  }
+
+  protected changePassword(): void {
+    const { currentPassword, newPassword, confirm } = this.passwordForm.getRawValue();
+    if (this.passwordForm.invalid || newPassword !== confirm) {
+      this.passwordForm.markAllAsTouched();
+      this.passwordForm.controls.confirm.markAsDirty();
+      return;
+    }
+    this.passwordSaving.set(true);
+    this.passwordError.set(null);
+    this.passwordSaved.set(false);
+    this.auth.changePassword(currentPassword, newPassword).subscribe({
+      next: () => {
+        this.passwordForm.reset();
+        this.passwordSaving.set(false);
+        this.passwordSaved.set(true);
+      },
+      error: (err) => {
+        this.passwordError.set(errorMessage(err));
+        this.passwordSaving.set(false);
+      },
+    });
   }
 
   protected revokeHost(host: string): void {

@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Middleware #3: limits how often a client can create tickets, log in, register, edit or delete the account or post messages
+ * Middleware #3: limits how often a client can create tickets, log in, register, ask for or use a password reset link, edit or delete the account or post messages
  * (fixed window, in memory). Logged-in callers are counted per user, others per IP address.
  * Over the limit -> 429 with a Retry-After header.
  */
@@ -27,11 +27,13 @@ import java.util.regex.Pattern;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Set<String> LIMITED_POSTS =
-            Set.of("/api/tickets", "/api/auth/login", "/api/auth/register");
+            Set.of("/api/tickets", "/api/auth/login", "/api/auth/register",
+                    "/api/auth/forgot-password", "/api/auth/reset-password");
 
     /** Deleting an account, and changing the e-mail, check the password, so they are limited like login. */
     private static final String DELETE_ACCOUNT_PATH = "/api/auth/me";
     private static final String PROFILE_PATH = "/api/auth/me";
+    private static final String PASSWORD_PATH = "/api/auth/me/password";
 
     private static final Pattern MESSAGES_PATH = Pattern.compile("/api/tickets/\\d+/messages");
     private static final String MESSAGES_GROUP = "/api/tickets/*/messages";
@@ -79,7 +81,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return DELETE_ACCOUNT_PATH.equals(uri) ? "DELETE " + uri : null;
         }
         if ("PATCH".equalsIgnoreCase(request.getMethod())) {
-            return PROFILE_PATH.equals(uri) ? "PATCH " + uri : null;
+            return PROFILE_PATH.equals(uri) || PASSWORD_PATH.equals(uri) ? "PATCH " + uri : null;
         }
         if (!"POST".equalsIgnoreCase(request.getMethod())) {
             return null;

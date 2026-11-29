@@ -382,6 +382,8 @@ input:focus, textarea:focus, select:focus {
 .form { display: flex; flex-direction: column; gap: 1.1rem; }
 .form label { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.92rem; }
 .form textarea { resize: vertical; }
+.form-aside { display: flex; justify-content: flex-end; margin-top: -0.55rem; font-size: 0.88rem; }
+.form-aside a { font-weight: 600; }
 .field-error { color: var(--critical); font-weight: 500; font-size: 0.87rem; }
 .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
 
@@ -926,6 +928,7 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 }
 .message header { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.88rem; }
 .message header .muted { font-family: var(--font-mono); font-size: 0.74rem; }
+.message.mine header { justify-content: flex-end; }
 .message p { margin: 0.2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .composer { display: flex; flex-direction: row; align-items: flex-end; gap: 0.6rem; margin-top: 0.9rem; }
@@ -1704,6 +1707,7 @@ router-outlet + * { animation: fade-in 0.22s ease-out; }
 .acct-role { background: transparent; border-color: var(--signal); color: var(--signal); }
 
 .acct-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; margin-bottom: 1.25rem; }
+.acct-col { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
 .acct-card-head { display: flex; align-items: center; gap: 0.6rem; }
 .acct-card-head h2 { margin: 0; }
 .acct-empty { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.9rem 1rem; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--card-soft); color: var(--muted); }

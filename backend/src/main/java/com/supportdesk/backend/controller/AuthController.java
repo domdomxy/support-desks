@@ -1,14 +1,18 @@
 package com.supportdesk.backend.controller;
 
 import com.supportdesk.backend.dto.AuthResponse;
+import com.supportdesk.backend.dto.ChangePasswordRequest;
 import com.supportdesk.backend.dto.DeleteAccountRequest;
+import com.supportdesk.backend.dto.ForgotPasswordRequest;
 import com.supportdesk.backend.dto.LoginRequest;
 import com.supportdesk.backend.dto.RegisterRequest;
+import com.supportdesk.backend.dto.ResetPasswordRequest;
 import com.supportdesk.backend.dto.UpdateProfileRequest;
 import com.supportdesk.backend.dto.UserResponse;
 import com.supportdesk.backend.security.AuthUser;
 import com.supportdesk.backend.service.AccountService;
 import com.supportdesk.backend.service.AuthService;
+import com.supportdesk.backend.service.PasswordResetService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,10 +31,12 @@ public class AuthController {
 
     private final AuthService service;
     private final AccountService accounts;
+    private final PasswordResetService passwordResets;
 
-    public AuthController(AuthService service, AccountService accounts) {
+    public AuthController(AuthService service, AccountService accounts, PasswordResetService passwordResets) {
         this.service = service;
         this.accounts = accounts;
+        this.passwordResets = passwordResets;
     }
 
     @PostMapping("/register")
@@ -43,6 +49,19 @@ public class AuthController {
         return service.login(request);
     }
 
+    /** Always answers 204, whether or not the e-mail has an account, so it cannot be used to look people up. */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordResets.requestReset(request.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResets.resetPassword(request.token(), request.password());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/me")
     public UserResponse me(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller) {
         return service.me(caller);
@@ -53,6 +72,14 @@ public class AuthController {
     public UserResponse updateMe(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
                                  @Valid @RequestBody UpdateProfileRequest request) {
         return accounts.updateProfile(caller, request);
+    }
+
+    /** Changes the caller's own password (normal users only). Needs the current password. */
+    @PatchMapping("/me/password")
+    public ResponseEntity<Void> changePassword(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                                               @Valid @RequestBody ChangePasswordRequest request) {
+        accounts.changePassword(caller, request);
+        return ResponseEntity.noContent().build();
     }
 
     /** Deletes the caller's own account together with all of their tickets. Needs the password. */

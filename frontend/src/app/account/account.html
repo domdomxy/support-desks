@@ -11,6 +11,7 @@
 </section>
 
 <div class="acct-grid">
+  <div class="acct-col">
   <section class="card acct-profile" aria-labelledby="profile-title">
     <h2 id="profile-title">Profile</h2>
 
@@ -67,6 +68,53 @@
       </form>
     }
   </section>
+
+  @if (!isAdmin()) {
+    <section class="card acct-password" aria-labelledby="password-title">
+      <h2 id="password-title">Password</h2>
+      <p class="muted">Choose a new password for signing in. You stay signed in on this device.</p>
+
+      @if (passwordError()) {
+        <div class="alert error" role="alert">{{ passwordError() }}</div>
+      }
+      @if (passwordSaved()) {
+        <div class="alert success" role="status">Password changed.</div>
+      }
+
+      <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" class="form" novalidate>
+        <label>
+          Current password
+          <input formControlName="currentPassword" type="password" autocomplete="current-password" />
+          @if (showPasswordError('currentPassword')) {
+            <span class="field-error">Enter your current password.</span>
+          }
+        </label>
+
+        <label>
+          New password
+          <input formControlName="newPassword" type="password" autocomplete="new-password" />
+          @if (showPasswordError('newPassword')) {
+            <span class="field-error">Use at least 8 characters.</span>
+          }
+        </label>
+
+        <label>
+          Repeat the new password
+          <input formControlName="confirm" type="password" autocomplete="new-password" />
+          @if (passwordMismatch()) {
+            <span class="field-error">The two passwords do not match.</span>
+          }
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="btn primary" [disabled]="passwordSaving()">
+            {{ passwordSaving() ? 'Saving…' : 'Change password' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+  </div>
 
   <section class="card acct-trusted" aria-labelledby="trusted-title">
     <header class="acct-card-head">

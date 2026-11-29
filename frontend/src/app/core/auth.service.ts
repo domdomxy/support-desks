@@ -43,6 +43,21 @@ export class AuthService {
   /** True right after the user deleted their account, so the login page can confirm it. */
   readonly accountDeleted = signal(false);
 
+  /** True right after a password was reset, so the login page can say so. */
+  readonly passwordWasReset = signal(false);
+
+  /** Asks for a reset link. The answer is the same whether or not the e-mail has an account. */
+  forgotPassword(email: string): Observable<void> {
+    return this.http.post<void>(`${API_URL}/auth/forgot-password`, { email });
+  }
+
+  /** Sets a new password with the token from the link. The person then signs in as usual. */
+  resetPassword(token: string, password: string): Observable<void> {
+    return this.http
+      .post<void>(`${API_URL}/auth/reset-password`, { token, password })
+      .pipe(tap(() => this.passwordWasReset.set(true)));
+  }
+
   login(email: string, password: string): Observable<User> {
     return this.http.post<AuthResponse>(`${API_URL}/auth/login`, { email, password }).pipe(
       tap((res) => this.start(res)),
@@ -68,6 +83,11 @@ export class AuthService {
         this.logout();
       }),
     );
+  }
+
+  /** Changes the signed-in user's own password. The session stays open. */
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.patch<void>(`${API_URL}/auth/me/password`, { currentPassword, newPassword });
   }
 
   /** Saves the signed-in user's own name and e-mail (normal users only). The password is needed only to change the e-mail. */
@@ -101,6 +121,7 @@ export class AuthService {
     this.save({ token: res.token, user: res.user });
     this.sessionExpired.set(false);
     this.accountDeleted.set(false);
+    this.passwordWasReset.set(false);
   }
 
   private save(session: Session): void {

@@ -33,7 +33,7 @@ function buttonWithText(root: HTMLElement, text: string): HTMLButtonElement {
 }
 
 function field(root: HTMLElement, name: string): HTMLInputElement {
-  return root.querySelector(`input[formControlName="${name}"]`) as HTMLInputElement;
+  return root.querySelector(`.acct-profile input[formControlName="${name}"]`) as HTMLInputElement;
 }
 
 function type(input: HTMLInputElement, value: string): void {
@@ -42,7 +42,7 @@ function type(input: HTMLInputElement, value: string): void {
 }
 
 function typePassword(root: HTMLElement, value: string): void {
-  const input = root.querySelector('input[type="password"]') as HTMLInputElement;
+  const input = root.querySelector('.acct-danger input[type="password"]') as HTMLInputElement;
   input.value = value;
   input.dispatchEvent(new Event('input'));
 }
@@ -52,12 +52,12 @@ describe('Account', () => {
 
   it('asks for the password only after the user chooses to delete', async () => {
     const { fixture, root } = await setup();
-    expect(root.querySelector('input[type="password"]')).toBeNull();
+    expect(root.querySelector('.acct-danger input[type="password"]')).toBeNull();
 
     buttonWithText(root, 'Delete my account').click();
     fixture.detectChanges();
 
-    expect(root.querySelector('input[type="password"]')).not.toBeNull();
+    expect(root.querySelector('.acct-danger input[type="password"]')).not.toBeNull();
     expect(root.textContent).toContain('all of your tickets');
   });
 
@@ -122,7 +122,7 @@ describe('Account', () => {
       const { fixture, http, auth, root } = await setup();
       type(field(root, 'name'), 'Amira Ben Salah');
       fixture.detectChanges();
-      expect(root.querySelector('input[formControlName="currentPassword"]')).toBeNull();
+      expect(root.querySelector('.acct-profile input[formControlName="currentPassword"]')).toBeNull();
 
       buttonWithText(root, 'Save changes').click();
       const req = http.expectOne(`${API_URL}/auth/me`);
@@ -141,7 +141,7 @@ describe('Account', () => {
       const { fixture, http, root } = await setup();
       type(field(root, 'email'), 'new@example.com');
       fixture.detectChanges();
-      expect(root.querySelector('input[formControlName="currentPassword"]')).not.toBeNull();
+      expect(root.querySelector('.acct-profile input[formControlName="currentPassword"]')).not.toBeNull();
 
       buttonWithText(root, 'Save changes').click();
       fixture.detectChanges();
@@ -210,6 +210,64 @@ describe('Account', () => {
       buttonWithText(root, 'Remove').click();
       const req = TestBed.inject(HttpTestingController).expectOne(`${API_URL}/trusted-hosts/example.com`);
       expect(req.request.method).toBe('DELETE');
+    });
+  });
+
+  describe('password', () => {
+    function fillPassword(root: HTMLElement, current: string, next: string, confirm: string): void {
+      for (const [name, value] of [
+        ['currentPassword', current],
+        ['newPassword', next],
+        ['confirm', confirm],
+      ]) {
+        const input = root.querySelector(`.acct-password input[formControlName="${name}"]`) as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+      }
+    }
+
+    it('is not offered to an admin', async () => {
+      const { root } = await setup('ADMIN');
+      expect(root.querySelector('.acct-password')).toBeNull();
+    });
+
+    it('changes the password with the current one and keeps the session', async () => {
+      const { fixture, http, auth, root } = await setup();
+      fillPassword(root, 'Secret12345!', 'Brand-new-67890!', 'Brand-new-67890!');
+      (root.querySelector('.acct-password button[type="submit"]') as HTMLButtonElement).click();
+
+      const req = http.expectOne(`${API_URL}/auth/me/password`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ currentPassword: 'Secret12345!', newPassword: 'Brand-new-67890!' });
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      expect(root.querySelector('.acct-password .alert.success')?.textContent).toContain('Password changed');
+      expect(auth.isLoggedIn()).toBe(true);
+      expect((root.querySelector('.acct-password input[formControlName="currentPassword"]') as HTMLInputElement).value).toBe('');
+    });
+
+    it('does not send two new passwords that differ', async () => {
+      const { fixture, http, root } = await setup();
+      fillPassword(root, 'Secret12345!', 'Brand-new-67890!', 'Something-else-1!');
+      (root.querySelector('.acct-password button[type="submit"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      http.expectNone(`${API_URL}/auth/me/password`);
+      expect(root.querySelector('.acct-password')?.textContent).toContain('do not match');
+    });
+
+    it('shows "Incorrect password" and stays signed in when the current password is wrong', async () => {
+      const { fixture, http, auth, root } = await setup();
+      fillPassword(root, 'wrong-password', 'Brand-new-67890!', 'Brand-new-67890!');
+      (root.querySelector('.acct-password button[type="submit"]') as HTMLButtonElement).click();
+      http
+        .expectOne(`${API_URL}/auth/me/password`)
+        .flush({ message: 'Incorrect password' }, { status: 403, statusText: 'Forbidden' });
+      fixture.detectChanges();
+
+      expect(root.querySelector('.acct-password .alert.error')?.textContent).toContain('Incorrect password');
+      expect(auth.isLoggedIn()).toBe(true);
     });
   });
 });

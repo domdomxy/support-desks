@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
+import { ForgotPassword } from './auth/forgot-password/forgot-password';
 import { Login } from './auth/login/login';
 import { Register } from './auth/register/register';
+import { ResetPassword } from './auth/reset-password/reset-password';
 import { Account } from './account/account';
 import { adminGuard, authGuard, guestGuard } from './core/auth.guards';
 import { CategoryManager } from './categories/category-manager/category-manager';
@@ -14,5 +16,7 @@ export const routes: Routes = [
   { path: 'tickets/:id', component: TicketDetail, canActivate: [authGuard], title: 'Ticket' },
   { path: 'login', component: Login, canActivate: [guestGuard], title: 'Sign in' },
   { path: 'register', component: Register, canActivate: [guestGuard], title: 'Create account' },
+  { path: 'forgot-password', component: ForgotPassword, canActivate: [guestGuard], title: 'Forgot password' },
+  { path: 'reset-password', component: ResetPassword, canActivate: [guestGuard], title: 'Reset password' },
   { path: '**', redirectTo: '' },
 ];

@@ -46,8 +46,12 @@
             <p><app-rich-text [text]="m.body" [query]="query()" /></p>
           </article>
         } @else {
-          <article [class]="'message ' + (m.authorId === me()?.id ? 'mine' : 'theirs')">
-            <span class="avatar sm" aria-hidden="true">{{ m.authorName.charAt(0) }}</span>
+          @let own = m.authorId === me()?.id;
+          <article [class]="'message ' + (own ? 'mine' : 'theirs')">
+            <!-- the round icon is only for the other person: your own messages are the ones on your side -->
+            @if (!own) {
+              <span class="avatar sm" aria-hidden="true">{{ m.authorName.charAt(0) }}</span>
+            }
             <div class="bubble">
               <header>
                 <strong>@for (s of highlight(m.authorName, query()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</strong>

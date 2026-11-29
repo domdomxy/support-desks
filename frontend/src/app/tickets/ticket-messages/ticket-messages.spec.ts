@@ -40,6 +40,14 @@ describe('TicketMessages', () => {
     expect(root.querySelectorAll('.message.mine').length).toBe(1);
     expect(root.querySelectorAll('.message.theirs').length).toBe(1);
 
+    // the sender's own message has no icon; the other person's has an icon and a name
+    const mine = root.querySelector('.message.mine') as HTMLElement;
+    expect(mine.querySelector('.avatar')).toBeNull();
+    expect(mine.textContent).toContain('Hello support');
+    const theirs = root.querySelector('.message.theirs') as HTMLElement;
+    expect(theirs.querySelector('.avatar')).not.toBeNull();
+    expect(theirs.querySelector('header strong')?.textContent).toContain('Support Admin');
+
     const textarea = root.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = 'Thanks!';
     textarea.dispatchEvent(new Event('input'));
@@ -334,5 +342,30 @@ describe('TicketMessages', () => {
     expect(dividers[0].previousElementSibling?.textContent).toContain('Hello');
     // taken once: a conversation opened later is not marked again
     expect(notifications.takeUnreadSince(7)).toBeNull();
+  });
+
+  it('shows the name on every message, and the icon only on the other person\'s messages', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    const msg = (id: number, authorId: number, name: string, role: string, minute: number, body: string) => ({
+      id, ticketId: 7, authorId, authorName: name, authorRole: role, body,
+      createdAt: new Date(2026, 10, 28, 10, minute).toISOString(),
+    });
+    TestBed.inject(HttpTestingController).expectOne(`${API_URL}/tickets/7/messages`).flush([
+      msg(1, 1, 'Support Admin', 'ADMIN', 0, 'first'),
+      msg(2, 1, 'Support Admin', 'ADMIN', 1, 'second'),
+      msg(3, 5, 'Amira', 'USER', 2, 'mine one'),
+      msg(4, 5, 'Amira', 'USER', 3, 'mine two'),
+    ]);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const articles = Array.from(root.querySelectorAll('.message')) as HTMLElement[];
+    expect(articles.map((a) => a.querySelector('header strong')?.textContent?.trim())).toEqual([
+      'Support Admin', 'Support Admin', 'Amira', 'Amira',
+    ]);
+    expect(articles.map((a) => !!a.querySelector('.avatar'))).toEqual([true, true, false, false]);
   });
 });

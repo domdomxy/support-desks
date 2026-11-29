@@ -51,6 +51,20 @@ NEW -> IN_PROGRESS -> RESOLVED -> CLOSED
 
 The owner of a ticket and the author of a message always come from the login token, never from the request body.
 
+### Forgot password
+
+"Forgot password?" is a link on the login page only. It opens a page that asks for the account's e-mail and always answers
+"check your email", whether or not the e-mail has an account, so it cannot be used to find out who is registered. A normal
+user gets a link (`/reset-password?token=...`) that works once, expires after 30 minutes (`app.password-reset.expiry-minutes`)
+and is replaced if they ask again. Only a SHA-256 hash of the token is stored. Admin accounts are left out: their password
+comes from `application.properties`. Asking for links is rate limited like login.
+
+Without a mail server the link is **printed in the backend log** (look for `Password reset link for ...`), which is enough to
+try it on your own machine. To send real e-mails, set `spring.mail.host`, `.port`, `.username` and `.password` (see the
+comments in `application.properties`, or use the environment variables `SPRING_MAIL_HOST` and so on) and `app.mail.from`.
+A signed-in user can also change the password from the Account page (**Password** card), with the current password; that
+also cancels any reset link still waiting in an inbox. Signing in with the new password works at once; sessions that were already open stay open until their token expires.
+
 ### Categories
 
 Admins manage the list on the **Categories** page (add, rename, delete). Users pick one when they create a ticket and
@@ -153,7 +167,10 @@ These are development values. Before any real use, set the environment variables
 |---|---|---|---|
 | POST | `/api/auth/register` | Anyone | Create a user account, returns a token |
 | POST | `/api/auth/login` | Anyone | Sign in, returns a token |
+| POST | `/api/auth/forgot-password` | Anyone | Ask for a reset link, body `{"email":"..."}`. Always 204 |
+| POST | `/api/auth/reset-password` | Anyone | Choose a new password, body `{"token":"...","password":"..."}` (400 if the link is wrong, used or expired) |
 | GET | `/api/auth/me` | Signed in | The current account |
+| PATCH | `/api/auth/me/password` | User | Change the caller's password, body `{"currentPassword":"...","newPassword":"..."}` (403 if the current one is wrong) |
 | GET | `/api/categories` | Signed in | The list of categories |
 | POST | `/api/categories` | Admin | Add a category, body `{"name":"Hardware"}` (409 if the name exists) |
 | PATCH | `/api/categories/{id}` | Admin | Rename a category, body `{"name":"..."}` |

@@ -2,12 +2,14 @@ package com.supportdesk.backend.service;
 
 import com.supportdesk.backend.domain.Role;
 import com.supportdesk.backend.domain.User;
+import com.supportdesk.backend.dto.ChangePasswordRequest;
 import com.supportdesk.backend.dto.UpdateProfileRequest;
 import com.supportdesk.backend.dto.UserResponse;
 import com.supportdesk.backend.exception.ConflictException;
 import com.supportdesk.backend.exception.ForbiddenException;
 import com.supportdesk.backend.exception.UnauthorizedException;
 import com.supportdesk.backend.repository.NotificationRepository;
+import com.supportdesk.backend.repository.PasswordResetTokenRepository;
 import com.supportdesk.backend.repository.TicketHistoryRepository;
 import com.supportdesk.backend.repository.TicketMessageRepository;
 import com.supportdesk.backend.repository.TicketRepository;
@@ -34,16 +36,18 @@ public class AccountService {
     private final TicketHistoryRepository history;
     private final NotificationRepository notifications;
     private final PasswordHasher hasher;
+    private final PasswordResetTokenRepository resetTokens;
 
     public AccountService(UserRepository users, TicketRepository tickets, TicketMessageRepository messages,
                           TicketHistoryRepository history, NotificationRepository notifications,
-                          PasswordHasher hasher) {
+                          PasswordHasher hasher, PasswordResetTokenRepository resetTokens) {
         this.users = users;
         this.tickets = tickets;
         this.messages = messages;
         this.history = history;
         this.notifications = notifications;
         this.hasher = hasher;
+        this.resetTokens = resetTokens;
     }
 
     /**
@@ -93,6 +97,31 @@ public class AccountService {
             messages.updateAuthorName(user.getId(), name);
         }
         return UserResponse.from(user);
+    }
+
+    /**
+     * Changes the caller's own password. The current one is needed (403 when wrong, not 401, so the app does not
+     * sign the user out). Admins cannot: their password comes from the server configuration. Any reset link that
+     * was still waiting in somebody's inbox stops working.
+     */
+    @Transactional
+    public void changePassword(AuthUser caller, ChangePasswordRequest request) {
+        User user = users.findById(caller.id())
+                .orElseThrow(() -> new UnauthorizedException("This account no longer exists"));
+
+        if (user.getRole() == Role.ADMIN) {
+            throw new ForbiddenException("Admin passwords are set in the server configuration");
+        }
+        if (!hasher.verify(request.currentPassword(), user.getPasswordHash())) {
+            throw new ForbiddenException("Incorrect password");
+        }
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new IllegalArgumentException("Choose a password different from your current one");
+        }
+
+        user.setPasswordHash(hasher.hash(request.newPassword()));
+        users.save(user);
+        resetTokens.deleteAllByUserId(user.getId());
     }
 
     /**

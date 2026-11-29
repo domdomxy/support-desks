@@ -6,6 +6,9 @@
   @if (auth.accountDeleted()) {
     <div class="alert success" role="status">Your account and all of your tickets have been deleted.</div>
   }
+  @if (auth.passwordWasReset()) {
+    <div class="alert success" role="status">Your password has been changed. Sign in with the new one.</div>
+  }
   @if (auth.sessionExpired()) {
     <div class="alert error" role="alert">Your session has ended. Sign in again to continue.</div>
   }
@@ -29,6 +32,10 @@
         <span class="field-error">Enter your password.</span>
       }
     </label>
+
+    <div class="form-aside">
+      <a routerLink="/forgot-password">Forgot password?</a>
+    </div>
 
     <button type="submit" class="btn primary block" [disabled]="submitting()">
       {{ submitting() ? 'Signing in…' : 'Sign in' }}

@@ -38,7 +38,8 @@ public class AuthenticationFilter extends OncePerRequestFilter {
             return true;
         }
         boolean publicEndpoint = "POST".equalsIgnoreCase(request.getMethod())
-                && (uri.equals("/api/auth/login") || uri.equals("/api/auth/register"));
+                && (uri.equals("/api/auth/login") || uri.equals("/api/auth/register")
+                || uri.equals("/api/auth/forgot-password") || uri.equals("/api/auth/reset-password"));
         return publicEndpoint;
     }
 

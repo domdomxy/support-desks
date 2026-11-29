@@ -39,6 +39,8 @@ public class TicketLifecycleService {
     private final long newEscalateHours;
     private final long autoResolveHours;
     private final long autoCloseHours;
+    /** Set by Spring; a service built by hand (in a test) has none and simply pushes nothing. */
+    private TicketEvents events;
 
     @Autowired
     public TicketLifecycleService(TicketRepository tickets,
@@ -71,6 +73,17 @@ public class TicketLifecycleService {
         this.newEscalateHours = newEscalateHours;
         this.autoResolveHours = autoResolveHours;
         this.autoCloseHours = autoCloseHours;
+    }
+
+    @Autowired(required = false)
+    void setEvents(TicketEvents events) {
+        this.events = events;
+    }
+
+    private void announce(Ticket ticket) {
+        if (events != null) {
+            events.changed(ticket);
+        }
     }
 
     @Scheduled(fixedDelayString = "${app.lifecycle.check-interval-ms:60000}")
@@ -118,6 +131,7 @@ public class TicketLifecycleService {
         audit.record(ticket.getId(), "ESCALATED", details);
         notifications.notifyAdmins(ticket, NotificationType.STATUS_CHANGED,
                 "Ticket \"" + ticket.getTitle() + "\" has been waiting in New for over " + newEscalateHours + "h");
+        announce(ticket);
     }
 
     private void handleIdleInProgress(Ticket ticket, Instant now, Instant lastActivity, Duration threshold) {
@@ -136,6 +150,7 @@ public class TicketLifecycleService {
             notifications.notifyUser(ticket.getOwnerId(), ticket, NotificationType.STATUS_CHANGED,
                     "Ticket \"" + ticket.getTitle() + "\" was marked as resolved due to inactivity");
         }
+        announce(ticket);
     }
 
     private void handleIdleResolved(Ticket ticket, Instant now, Instant lastActivity, Duration threshold) {
@@ -156,5 +171,6 @@ public class TicketLifecycleService {
             notifications.notifyUser(ticket.getOwnerId(), ticket, NotificationType.STATUS_CHANGED,
                     "Ticket \"" + ticket.getTitle() + "\" was closed automatically");
         }
+        announce(ticket);
     }
 }

@@ -74,12 +74,13 @@ public class TicketService {
     private final NotificationService notifications;
     private final PresenceTracker presence;
     private final CategoryService categories;
+    private final TicketEvents events;
 
     public TicketService(TicketRepository tickets, TicketMessageRepository messages,
                          TicketAttachmentRepository attachments, UserRepository users,
                          TicketPipeline pipeline, PriorityClassifier priorityClassifier, StatusWorkflow workflow,
                          AuditService audit, NotificationService notifications, PresenceTracker presence,
-                         CategoryService categories) {
+                         CategoryService categories, TicketEvents events) {
         this.tickets = tickets;
         this.messages = messages;
         this.attachments = attachments;
@@ -91,6 +92,7 @@ public class TicketService {
         this.notifications = notifications;
         this.presence = presence;
         this.categories = categories;
+        this.events = events;
     }
 
     @Transactional
@@ -146,6 +148,7 @@ public class TicketService {
         }
         notifications.notifyAdmins(saved, NotificationType.TICKET_CREATED,
                 "New ticket " + quoted(saved) + " from " + saved.getRequesterName());
+        events.changed(saved);
         return saved;
     }
 
@@ -277,6 +280,7 @@ public class TicketService {
             notifications.notifyUser(saved.getOwnerId(), saved, NotificationType.STATUS_CHANGED,
                     "Ticket " + quoted(saved) + " moved to " + next.name().replace('_', ' ').toLowerCase());
         }
+        events.changed(saved);
         return saved;
     }
 
@@ -298,6 +302,7 @@ public class TicketService {
         ticket.touch(Instant.now());
         Ticket saved = tickets.save(ticket);
         audit.record(id, "PRIORITY_CHANGED", previous + " -> " + next + " by admin");
+        events.changed(saved);
         return saved;
     }
 
@@ -331,6 +336,7 @@ public class TicketService {
                     archived ? "Moved to the archive by the requester"
                              : "Brought back from the archive by the requester");
         }
+        events.changed(saved);
         return saved;
     }
 
@@ -347,6 +353,7 @@ public class TicketService {
         tickets.save(ticket);
         audit.record(id, "DELETED_BY_OWNER",
                 "Deleted by the requester. Moved to the admins' archive, where it is read-only");
+        events.changed(ticket);
     }
 
     /**
@@ -408,6 +415,7 @@ public class TicketService {
 
         presence.viewing(caller.id(), ticketId); // writing in a conversation means being in it
         applyMessageSideEffects(caller, ticket, author, body);
+        events.changed(ticket);
         return saved;
     }
 

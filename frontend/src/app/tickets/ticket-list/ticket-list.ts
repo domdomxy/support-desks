@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth.service';
 import { CategoryService } from '../../core/category.service';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { NotificationService } from '../../core/notification.service';
+import { RealtimeService } from '../../core/realtime.service';
 import { highlight } from '../../core/highlight';
 import { RichText } from '../../shared/rich-text/rich-text';
 import { errorMessage } from '../../core/http-error';
@@ -36,6 +37,7 @@ export class TicketList implements OnInit {
   private readonly api = inject(TicketService);
   private readonly categoryApi = inject(CategoryService);
   private readonly typed = new Subject<string>();
+  private readonly realtime = inject(RealtimeService);
 
   protected readonly dock = inject(ChatDockService);
   private readonly notifications = inject(NotificationService);
@@ -122,6 +124,10 @@ export class TicketList implements OnInit {
         this.page.set(0);
         this.load();
       });
+
+    // The server says a ticket changed (or a new one came in): show it now, keeping the filters, the page and the open rows.
+    // A short pause lets a burst of changes (a ticket's status and its automated message) become one request.
+    this.realtime.changes$.pipe(debounceTime(150), takeUntilDestroyed()).subscribe(() => this.load(true));
   }
 
   ngOnInit(): void {

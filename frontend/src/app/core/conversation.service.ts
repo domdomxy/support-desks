@@ -1,6 +1,7 @@
 import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/core';
 import { EMPTY, Observable, Subscription, catchError, switchMap, tap, timer } from 'rxjs';
 import { errorMessage } from './http-error';
+import { RealtimeService } from './realtime.service';
 import { TicketMessage } from './ticket.model';
 import { TicketService } from './ticket.service';
 
@@ -40,12 +41,16 @@ function absorb(messages: WritableSignal<TicketMessage[]>, incoming: TicketMessa
  *
  * The full ticket page and the chat dock both read from here, so a message sent from one of them
  * shows up in the other at once, and there is only one poll per ticket however many views are open.
- * The poll stops when the last view for that ticket goes away.
+ * The poll stops when the last view for that ticket goes away. The poll is only the safety net: the server also
+ * pushes a note when the ticket changes (a new message included), and that makes the conversation refresh at once.
  */
 @Injectable({ providedIn: 'root' })
 export class ConversationService {
   private readonly api = inject(TicketService);
+  private readonly realtime = inject(RealtimeService);
   private readonly channels = new Map<number, Channel>();
+  /** Listens to the server's pushes for as long as at least one conversation is open. */
+  private live?: Subscription;
 
   /** Start (or join) the conversation of a ticket. Every call must be matched by one unwatch(). */
   watch(ticketId: number): Conversation {
@@ -53,6 +58,7 @@ export class ConversationService {
     if (!channel) {
       channel = this.start(ticketId);
       this.channels.set(ticketId, channel);
+      this.live ??= this.realtime.changes$.subscribe((change) => this.onChange(change.ticketId));
     }
     channel.watchers++;
     return channel;
@@ -65,6 +71,17 @@ export class ConversationService {
     if (channel.watchers <= 0) {
       channel.poll.unsubscribe();
       this.channels.delete(ticketId);
+      if (this.channels.size === 0) {
+        this.live?.unsubscribe();
+        this.live = undefined;
+      }
+    }
+  }
+
+  /** The server says a ticket changed (null: any of them may have): ask for the newest messages of the open ones. */
+  private onChange(ticketId: number | null): void {
+    for (const id of this.channels.keys()) {
+      if (ticketId === null || ticketId === id) this.refresh(id);
     }
   }
 

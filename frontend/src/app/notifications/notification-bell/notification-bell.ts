@@ -2,16 +2,18 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { EMPTY, catchError, switchMap, timer } from 'rxjs';
+import { EMPTY, catchError, debounceTime, switchMap, timer } from 'rxjs';
 import { AppNotification, Notifications } from '../../core/notification.model';
 import { NotificationService } from '../../core/notification.service';
+import { RealtimeService } from '../../core/realtime.service';
 import { TimeAgoPipe } from '../../core/time-ago.pipe';
 
 const POLL_MS = 5000;
 
 /**
  * The bell in the top bar: a badge with the number of unseen notifications and a list of the latest ones.
- * It asks the API for news every 5 seconds while the person is signed in.
+ * It asks the API for news every 5 seconds while the person is signed in, and straight away when the server says a
+ * ticket changed (which is also what puts the unread dot on the Chat buttons of the ticket list).
  */
 @Component({
   selector: 'app-notification-bell',
@@ -24,6 +26,7 @@ const POLL_MS = 5000;
 })
 export class NotificationBell implements OnInit {
   private readonly api = inject(NotificationService);
+  private readonly realtime = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -41,6 +44,13 @@ export class NotificationBell implements OnInit {
     timer(0, POLL_MS)
       .pipe(
         switchMap(() => this.api.list().pipe(catchError(() => EMPTY))), // keep polling, the next try may work
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((result) => this.apply(result));
+    this.realtime.changes$
+      .pipe(
+        debounceTime(150),
+        switchMap(() => this.api.list().pipe(catchError(() => EMPTY))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((result) => this.apply(result));

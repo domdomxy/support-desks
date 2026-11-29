@@ -37,10 +37,11 @@ public class AccountService {
     private final NotificationRepository notifications;
     private final PasswordHasher hasher;
     private final PasswordResetTokenRepository resetTokens;
+    private final TicketEvents events;
 
     public AccountService(UserRepository users, TicketRepository tickets, TicketMessageRepository messages,
                           TicketHistoryRepository history, NotificationRepository notifications,
-                          PasswordHasher hasher, PasswordResetTokenRepository resetTokens) {
+                          PasswordHasher hasher, PasswordResetTokenRepository resetTokens, TicketEvents events) {
         this.users = users;
         this.tickets = tickets;
         this.messages = messages;
@@ -48,6 +49,7 @@ public class AccountService {
         this.notifications = notifications;
         this.hasher = hasher;
         this.resetTokens = resetTokens;
+        this.events = events;
     }
 
     /**
@@ -96,6 +98,7 @@ public class AccountService {
         if (nameChanged) {
             messages.updateAuthorName(user.getId(), name);
         }
+        events.listChanged(); // the requester's name and e-mail are on every one of their tickets
         return UserResponse.from(user);
     }
 
@@ -151,5 +154,6 @@ public class AccountService {
         }
         notifications.deleteAllByRecipientId(user.getId());
         users.deleteById(user.getId());
+        events.listChanged();
     }
 }

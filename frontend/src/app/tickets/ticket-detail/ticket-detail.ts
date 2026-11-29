@@ -1,9 +1,12 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { debounceTime, filter } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { ConversationService } from '../../core/conversation.service';
+import { RealtimeService } from '../../core/realtime.service';
 import { RichText } from '../../shared/rich-text/rich-text';
 import { errorMessage } from '../../core/http-error';
 import { PRIORITIES, Priority, STATUSES, Status, TicketDetails, categoryLabel, statusLabel } from '../../core/ticket.model';
@@ -19,6 +22,7 @@ import { TicketMessages } from '../ticket-messages/ticket-messages';
 export class TicketDetail implements OnInit {
   private readonly api = inject(TicketService);
   private readonly conversations = inject(ConversationService);
+  private readonly realtime = inject(RealtimeService);
   private readonly route = inject(ActivatedRoute);
   private id = Number(this.route.snapshot.paramMap.get('id'));
   private readonly destroyRef = inject(DestroyRef);
@@ -51,6 +55,15 @@ export class TicketDetail implements OnInit {
         this.error.set(null);
         this.load();
       });
+
+    // The server says this ticket changed (status, priority, history, who is waiting): show it now.
+    this.realtime.changes$
+      .pipe(
+        filter((change) => change.ticketId === null || change.ticketId === this.id),
+        debounceTime(100),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.load(true));
   }
 
   /** Where a step of the status track stands for a ticket that is currently in `current`. */
@@ -89,13 +102,17 @@ export class TicketDetail implements OnInit {
     });
   }
 
-  private load(): void {
+  /** `quiet` is for a refresh nobody asked for: a hiccup in the connection is not worth an error message. */
+  private load(quiet = false): void {
     this.api.get(this.id).subscribe({
       next: (details) => {
         this.details.set(details);
         this.error.set(null);
       },
-      error: (err) => this.error.set(errorMessage(err)),
+      error: (err: unknown) => {
+        const gone = err instanceof HttpErrorResponse && (err.status === 403 || err.status === 404);
+        if (!quiet || gone) this.error.set(errorMessage(err));
+      },
     });
   }
 }

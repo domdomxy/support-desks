@@ -117,7 +117,11 @@ class TicketListingTest {
     }
 
     private static List<Long> ids(TicketPage page) {
-        return page.items().stream().map(Ticket::getId).toList();
+        List<Long> ids = new ArrayList<>();
+        for (Ticket ticket : page.items()) {
+            ids.add(ticket.getId());
+        }
+        return ids;
     }
 
     private User newUser(Role role) {

@@ -181,8 +181,6 @@ class TicketAttachmentTest {
         assertEquals("screen.png", thread.get(1).getAttachments().get(0).getOriginalFilename());
     }
 
-    private static final byte[] MP4 = { 0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 2, 0, 'i', 's', 'o', 'm' };
-
     @Test
     void theFilesSentWithATicketAreListedInItsDetails() {
         User owner = createUser("Owner5", Role.USER);
@@ -199,7 +197,7 @@ class TicketAttachmentTest {
         for (AuthUser viewer : List.of(ownerAuth, new AuthUser(admin.getId(), Role.ADMIN))) {
             List<TicketAttachment> listed = ticketService.details(viewer, created.getId()).attachments();
             assertEquals(List.of("screen.png", "clip.mp4"),
-                    listed.stream().map(TicketAttachment::getOriginalFilename).toList());
+                    listed.stream().map(attachment -> attachment.getOriginalFilename()).toList());
             assertEquals("image/png", listed.get(0).getContentType());
             assertEquals("video/mp4", listed.get(1).getContentType());
         }
@@ -248,7 +246,7 @@ class TicketAttachmentTest {
         attachmentRepository.save(new TicketAttachment(created.getId(), old.getId(), "old.png", "image/png", PNG));
 
         List<TicketAttachment> listed = ticketService.details(ownerAuth, created.getId()).attachments();
-        assertEquals(List.of("old.png"), listed.stream().map(TicketAttachment::getOriginalFilename).toList());
+        assertEquals(List.of("old.png"), listed.stream().map(attachment -> attachment.getOriginalFilename()).toList());
     }
 
     private User createUser(String name, Role role) {

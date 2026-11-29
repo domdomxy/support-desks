@@ -154,7 +154,10 @@ class TicketDeletedByOwnerTest {
     }
 
     private static List<Long> ids(TicketPage page) {
-        return page.items().stream().map(Ticket::getId).toList();
+        return page.items().stream()
+                .filter(ticket -> ticket != null)
+                .map(ticket -> ticket.getId())
+                .toList();
     }
 
     private Ticket createTicket(AuthUser owner, String title, String description) {

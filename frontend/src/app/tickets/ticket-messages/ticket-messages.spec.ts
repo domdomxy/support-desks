@@ -1,8 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { API_URL } from '../../core/config';
+import { ConversationService } from '../../core/conversation.service';
 import { NotificationService } from '../../core/notification.service';
+import { TicketMessage } from '../../core/ticket.model';
 import { TicketMessages } from './ticket-messages';
 
 const session = {
@@ -367,5 +371,58 @@ describe('TicketMessages', () => {
       'Support Admin', 'Support Admin', 'Amira', 'Amira',
     ]);
     expect(articles.map((a) => !!a.querySelector('.avatar'))).toEqual([true, true, false, false]);
+  });
+});
+
+const closedMessage: TicketMessage = {
+  id: 1,
+  ticketId: 7,
+  authorId: 0,
+  authorName: 'Support',
+  authorRole: 'ADMIN',
+  body: 'Support has closed this ticket. If the problem comes back or you have a new question, please create a new ticket.',
+  automated: true,
+  createdAt: '2026-11-29T10:00:00Z',
+};
+
+function render(role: 'USER' | 'ADMIN') {
+  localStorage.setItem(
+    'supportdesk.session',
+    JSON.stringify({ token: 't', user: { id: 5, name: 'Amira', email: 'a@example.com', role, trustedHosts: [] } }),
+  );
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      {
+        provide: ConversationService,
+        useValue: {
+          watch: () => ({ messages: signal([closedMessage]), error: signal(null), loaded: signal(true) }),
+          unwatch: () => undefined,
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(TicketMessages);
+  fixture.componentRef.setInput('ticketId', 7);
+  fixture.componentRef.setInput('closed', true);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+describe('TicketMessages closing message', () => {
+  afterEach(() => localStorage.removeItem('supportdesk.session'));
+
+  it('turns "create a new ticket" into a link that opens the create panel', () => {
+    const link = render('USER').querySelector<HTMLAnchorElement>('.automated a');
+    expect(link?.textContent?.trim()).toBe('create a new ticket');
+    expect(link?.getAttribute('href')).toBe('/?create=1');
+  });
+
+  it('keeps it plain text for admins, who cannot create tickets', () => {
+    const element = render('ADMIN');
+    expect(element.querySelector('.automated a')).toBeNull();
+    expect(element.querySelector('.automated')?.textContent).toContain('please create a new ticket.');
   });
 });

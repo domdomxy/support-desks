@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { ChatDockService } from '../../core/chat-dock.service';
 import { API_URL } from '../../core/config';
 import { AppNotification } from '../../core/notification.model';
@@ -274,6 +274,19 @@ describe('TicketList', () => {
     const req = http.expectOne((r) => r.url === `${API_URL}/tickets` && r.params.get('size') === '25');
     expect(req.request.params.has('page')).toBe(false); // back on page 0
     req.flush(pageOf(many, { size: 25, totalItems: 23, totalPages: 1 }));
+  });
+
+  it('opens the create panel when the address carries ?create (the link in the closing message), then tidies the address', async () => {
+    const { fixture, http, root } = await setup('USER', pageOf([ticket(1)]));
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/?create=1');
+    fixture.detectChanges();
+    http.match(`${API_URL}/categories`).forEach((r) => r.flush([{ id: 1, name: 'Technical' }]));
+
+    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(router.url).toBe('/');
   });
 
   it('opens the create form in a panel on the same page, and closes it with Cancel', async () => {

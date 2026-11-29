@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { Conversation, ConversationService } from '../../core/conversation.service';
 import { needsTimeSeparator, separatorLabel } from '../../core/chat-time';
@@ -22,6 +23,9 @@ type ThreadRow =
 /** The notification is saved a moment after its message, so look a little before it. */
 const NEW_MESSAGE_TOLERANCE_MS = 2000;
 
+/** In the automated "ticket closed" message, this phrase becomes a link that opens the create-ticket panel. */
+const NEW_TICKET_PHRASE = 'create a new ticket';
+
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -32,7 +36,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
  */
 @Component({
   selector: 'app-ticket-messages',
-  imports: [ReactiveFormsModule, DatePipe, TimeAgoPipe, RichText],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, TimeAgoPipe, RichText],
   templateUrl: './ticket-messages.html',
 })
 export class TicketMessages {
@@ -59,12 +63,24 @@ export class TicketMessages {
   protected readonly me = inject(AuthService).user;
   protected readonly messages = computed(() => this.conversation()?.messages() ?? []);
   protected readonly highlight = highlight;
+  protected readonly newTicketPhrase = NEW_TICKET_PHRASE;
   protected readonly searching = computed(() => this.query().trim().length > 0);
   protected readonly visible = computed(() => {
     if (!this.searching()) return this.messages();
     const matches = matcher(this.query());
     return this.messages().filter((m) => matches(m.body) || matches(m.authorName));
   });
+  /**
+   * The text around the "create a new ticket" phrase of an automated message, so the phrase can be a link.
+   * Only people who can create tickets get the link (admins cannot); anything else is null: plain text.
+   */
+  protected newTicketParts(body: string): { before: string; after: string } | null {
+    if (this.me()?.role !== 'USER') return null;
+    const at = body.indexOf(NEW_TICKET_PHRASE);
+    if (at < 0) return null;
+    return { before: body.slice(0, at), after: body.slice(at + NEW_TICKET_PHRASE.length) };
+  }
+
   /** When the oldest message that was unread as this conversation opened arrived; null if all were read. */
   private readonly newSince = signal<string | null>(null);
   protected readonly rows = computed<ThreadRow[]>(() => {

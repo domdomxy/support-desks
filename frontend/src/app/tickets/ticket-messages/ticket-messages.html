@@ -43,7 +43,11 @@
               <span class="automated-tag">Automated message</span>
               <span class="muted" [title]="m.createdAt | date: 'dd MMM yyyy, HH:mm:ss'">{{ m.createdAt | timeAgo }}</span>
             </header>
-            <p><app-rich-text [text]="m.body" [query]="query()" /></p>
+            @if (newTicketParts(m.body); as parts) {
+              <p><app-rich-text [text]="parts.before" [query]="query()" /><a class="text-link" routerLink="/" [queryParams]="{ create: 1 }">{{ newTicketPhrase }}</a><app-rich-text [text]="parts.after" [query]="query()" /></p>
+            } @else {
+              <p><app-rich-text [text]="m.body" [query]="query()" /></p>
+            }
           </article>
         } @else {
           @let own = m.authorId === me()?.id;

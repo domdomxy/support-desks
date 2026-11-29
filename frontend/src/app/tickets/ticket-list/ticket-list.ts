@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { CategoryService } from '../../core/category.service';
@@ -38,6 +38,8 @@ export class TicketList implements OnInit {
   private readonly categoryApi = inject(CategoryService);
   private readonly typed = new Subject<string>();
   private readonly realtime = inject(RealtimeService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly dock = inject(ChatDockService);
   private readonly notifications = inject(NotificationService);
@@ -124,6 +126,13 @@ export class TicketList implements OnInit {
         this.page.set(0);
         this.load();
       });
+
+    // "create a new ticket" in the automated closing message lands here with ?create: open the panel, then tidy the address.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      if (!params.has('create')) return;
+      if (!this.isAdmin()) this.openCreate();
+      void this.router.navigate([], { queryParams: { create: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    });
 
     // The server says a ticket changed (or a new one came in): show it now, keeping the filters, the page and the open rows.
     // A short pause lets a burst of changes (a ticket's status and its automated message) become one request.

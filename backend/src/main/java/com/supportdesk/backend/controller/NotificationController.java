@@ -5,6 +5,7 @@ import com.supportdesk.backend.dto.NotificationsResponse;
 import com.supportdesk.backend.security.AuthUser;
 import com.supportdesk.backend.service.NotificationService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,6 +39,19 @@ public class NotificationController {
     @PostMapping("/seen-all")
     public ResponseEntity<Void> markAllSeen(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller) {
         service.markAllSeen(caller);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> dismiss(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller,
+                                        @PathVariable Long id) {
+        service.dismiss(caller, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> clearAll(@RequestAttribute(AuthUser.REQUEST_ATTRIBUTE) AuthUser caller) {
+        service.clearAll(caller);
         return ResponseEntity.noContent().build();
     }
 }

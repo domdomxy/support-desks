@@ -86,6 +86,20 @@ public class NotificationService {
         return notifications.save(notification);
     }
 
+    /** Removes one of the caller's own notifications. Somebody else's (or a missing one) answers "not found". */
+    @Transactional
+    public void dismiss(AuthUser caller, Long id) {
+        Notification notification = notifications.findByIdAndRecipientId(id, caller.id())
+                .orElseThrow(() -> new NotFoundException("Notification " + id + " not found"));
+        notifications.delete(notification);
+    }
+
+    /** Removes every notification of the caller, read or not. Other people's are not touched. */
+    @Transactional
+    public void clearAll(AuthUser caller) {
+        notifications.deleteAllByRecipientId(caller.id());
+    }
+
     @Transactional
     public void markAllSeen(AuthUser caller) {
         List<Notification> unseen = notifications.findByRecipientIdAndSeenFalse(caller.id());

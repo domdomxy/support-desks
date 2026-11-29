@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_URL } from '../../core/config';
+import { NotificationService } from '../../core/notification.service';
 import { TicketMessages } from './ticket-messages';
 
 const session = {
@@ -262,5 +263,53 @@ describe('TicketMessages', () => {
     fixture.detectChanges();
     expect(stack.querySelector('.media-badge')?.textContent).toContain('Video · 2 / 2');
     expect(stack.querySelector('video')).not.toBeNull();
+  });
+
+  it('shows the time between messages that are a while apart, and not between quick ones', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    const at = (h: number, m: number) => new Date(2026, 10, 28, h, m).toISOString();
+    TestBed.inject(HttpTestingController).expectOne(`${API_URL}/tickets/7/messages`).flush([
+      { id: 1, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: 'Hello', createdAt: at(10, 0) },
+      { id: 2, ticketId: 7, authorId: 1, authorName: 'Support Admin', authorRole: 'ADMIN', body: 'Hi', createdAt: at(10, 3) },
+      { id: 3, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: 'Back again', createdAt: at(22, 23) },
+    ]);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const times = Array.from(root.querySelectorAll('.time-divider')).map((e) => e.textContent?.trim());
+    expect(times.length).toBe(2); // before the first message, and before the one after the long pause
+    expect(times[0]).toMatch(/10:00 AM$/);
+    expect(times[1]).toMatch(/10:23 PM$/);
+    expect(root.querySelector('.new-divider')).toBeNull();
+  });
+
+  it('draws a "New messages" divider before the first message that was unread when the chat opened', async () => {
+    const notifications = TestBed.inject(NotificationService);
+    notifications.syncUnreadMessages([
+      { id: 9, ticketId: 7, type: 'NEW_MESSAGE', message: 'x', seen: false, createdAt: '2026-11-28T10:05:00.200Z' },
+    ]);
+
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    TestBed.inject(HttpTestingController).expectOne(`${API_URL}/tickets/7/messages`).flush([
+      { id: 1, ticketId: 7, authorId: 5, authorName: 'Amira', authorRole: 'USER', body: 'Hello', createdAt: '2026-11-28T10:00:00Z' },
+      { id: 2, ticketId: 7, authorId: 1, authorName: 'Support Admin', authorRole: 'ADMIN', body: 'First reply', createdAt: '2026-11-28T10:05:00Z' },
+      { id: 3, ticketId: 7, authorId: 1, authorName: 'Support Admin', authorRole: 'ADMIN', body: 'Second reply', createdAt: '2026-11-28T10:06:00Z' },
+    ]);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const dividers = root.querySelectorAll('.new-divider');
+    expect(dividers.length).toBe(1);
+    const next = dividers[0].nextElementSibling as HTMLElement;
+    expect(next.textContent).toContain('First reply');
+    expect(dividers[0].previousElementSibling?.textContent).toContain('Hello');
+    // taken once: a conversation opened later is not marked again
+    expect(notifications.takeUnreadSince(7)).toBeNull();
   });
 });

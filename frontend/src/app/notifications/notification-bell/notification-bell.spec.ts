@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { API_URL } from '../../core/config';
+import { NotificationService } from '../../core/notification.service';
 import { NotificationBell } from './notification-bell';
 
 const list = {
@@ -44,6 +45,13 @@ describe('NotificationBell', () => {
     expect(root.querySelector('a.notif-item')?.getAttribute('href')).toBe('/tickets/7');
   });
 
+  it('tells the ticket list which tickets have an unread message', async () => {
+    await setup();
+    const unread = TestBed.inject(NotificationService).ticketsWithUnreadMessages();
+    expect(unread.has(7)).toBe(true); // an unseen new-message notification
+    expect(unread.size).toBe(1); // the seen status change does not count
+  });
+
   it('marks everything as read', async () => {
     const { fixture, http, root } = await setup();
     (root.querySelector('button.bell') as HTMLButtonElement).click();
@@ -69,5 +77,39 @@ describe('NotificationBell', () => {
     http.expectOne({ method: 'PATCH', url: `${API_URL}/notifications/2/seen` }).flush({});
     expect(root.querySelector('.notif-panel')).toBeNull();
     expect(root.querySelector('.bell-badge')).toBeNull();
+  });
+
+  it('removes one notification with its × button', async () => {
+    const { fixture, http, root } = await setup();
+    (root.querySelector('button.bell') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const dismiss = root.querySelector('.notif-list li .notif-dismiss') as HTMLButtonElement; // the unseen one
+    dismiss.click();
+    fixture.detectChanges();
+
+    const req = http.expectOne(`${API_URL}/notifications/2`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+    expect(root.querySelectorAll('.notif-item').length).toBe(1);
+    expect(root.querySelector('.bell-badge')).toBeNull(); // it was the only unseen one
+    expect(TestBed.inject(NotificationService).ticketsWithUnreadMessages().size).toBe(0);
+  });
+
+  it('clears every notification', async () => {
+    const { fixture, http, root } = await setup();
+    (root.querySelector('button.bell') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const clear = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Clear all');
+    clear!.click();
+    fixture.detectChanges();
+
+    const req = http.expectOne((r) => r.method === 'DELETE' && r.url === `${API_URL}/notifications`);
+    req.flush(null);
+    expect(root.querySelectorAll('.notif-item').length).toBe(0);
+    expect(root.textContent).toContain('You are all caught up.');
+    expect(root.querySelector('.bell-badge')).toBeNull();
+    expect(Array.from(root.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Clear all')).toBe(false);
   });
 });

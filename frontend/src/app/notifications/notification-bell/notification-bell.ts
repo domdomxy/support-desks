@@ -37,7 +37,7 @@ export class NotificationBell implements OnInit {
 
   ngOnInit(): void {
     // Nobody inherits the dots of the person who signed out.
-    this.destroyRef.onDestroy(() => this.api.syncUnreadMessages([]));
+    this.destroyRef.onDestroy(() => this.api.reset());
     timer(0, POLL_MS)
       .pipe(
         switchMap(() => this.api.list().pipe(catchError(() => EMPTY))), // keep polling, the next try may work
@@ -73,6 +73,24 @@ export class NotificationBell implements OnInit {
     this.unread.set(0);
     this.api.syncUnreadMessages(this.items());
     this.api.markAllSeen().subscribe({ error: () => undefined });
+  }
+
+  /** The × on one notification: it goes at once, and the server forgets it. The next poll puts things right if that fails. */
+  protected dismiss(notification: AppNotification): void {
+    this.items.update((list) => list.filter((n) => n.id !== notification.id));
+    this.known?.delete(notification.id);
+    if (!notification.seen) this.unread.update((count) => Math.max(0, count - 1));
+    this.api.syncUnreadMessages(this.items());
+    this.api.dismiss(notification.id).subscribe({ error: () => undefined });
+  }
+
+  /** "Clear all": empties the list and the badge, and the server forgets every notification. */
+  protected clearAll(): void {
+    this.items.set([]);
+    this.known = new Set();
+    this.unread.set(0);
+    this.api.syncUnreadMessages([]);
+    this.api.clearAll().subscribe({ error: () => undefined });
   }
 
   private apply(result: Notifications): void {

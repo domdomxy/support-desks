@@ -3,11 +3,22 @@ import { Component, DestroyRef, ElementRef, computed, effect, inject, input, sig
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { Conversation, ConversationService } from '../../core/conversation.service';
+import { needsTimeSeparator, separatorLabel } from '../../core/chat-time';
 import { highlight, matcher } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
-import { TicketAttachment } from '../../core/ticket.model';
+import { NotificationService } from '../../core/notification.service';
+import { TicketAttachment, TicketMessage } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
 import { TimeAgoPipe } from '../../core/time-ago.pipe';
+
+/** What the thread shows, top to bottom: messages, the times between them and the "New messages" divider. */
+type ThreadRow =
+  | { kind: 'time'; key: string; label: string }
+  | { kind: 'new'; key: string }
+  | { kind: 'message'; key: string; message: TicketMessage };
+
+/** The notification is saved a moment after its message, so look a little before it. */
+const NEW_MESSAGE_TOLERANCE_MS = 2000;
 
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -25,6 +36,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export class TicketMessages {
   private readonly conversations = inject(ConversationService);
   private readonly ticketApi = inject(TicketService);
+  private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
   private readonly composerInput = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
@@ -51,6 +63,34 @@ export class TicketMessages {
     const matches = matcher(this.query());
     return this.messages().filter((m) => matches(m.body) || matches(m.authorName));
   });
+  /** When the oldest message that was unread as this conversation opened arrived; null if all were read. */
+  private readonly newSince = signal<string | null>(null);
+  protected readonly rows = computed<ThreadRow[]>(() => {
+    const myId = this.me()?.id;
+    const since = this.newSince();
+    const sinceMs = since === null ? null : Date.parse(since) - NEW_MESSAGE_TOLERANCE_MS;
+    const rows: ThreadRow[] = [];
+    let previous: string | null = null;
+    let dividerDone = false;
+    for (const message of this.visible()) {
+      if (needsTimeSeparator(previous, message.createdAt)) {
+        rows.push({ kind: 'time', key: `time-${message.id}`, label: separatorLabel(message.createdAt) });
+      }
+      if (
+        sinceMs !== null &&
+        !dividerDone &&
+        !message.automated &&
+        message.authorId !== myId &&
+        Date.parse(message.createdAt) >= sinceMs
+      ) {
+        rows.push({ kind: 'new', key: 'new-messages' });
+        dividerDone = true;
+      }
+      rows.push({ kind: 'message', key: `message-${message.id}`, message });
+      previous = message.createdAt;
+    }
+    return rows;
+  });
   protected readonly error = computed(() => this.sendError() ?? this.conversation()?.error() ?? null);
   protected readonly sending = signal(false);
   protected readonly pendingFiles = signal<File[]>([]);
@@ -71,7 +111,10 @@ export class TicketMessages {
     // Join the shared conversation of this ticket, and leave it when the view goes away.
     effect((onCleanup) => {
       const id = this.ticketId();
-      untracked(() => this.conversation.set(this.conversations.watch(id)));
+      untracked(() => {
+        this.newSince.set(this.notifications.takeUnreadSince(id));
+        this.conversation.set(this.conversations.watch(id));
+      });
       onCleanup(() => this.conversations.unwatch(id));
     });
 

@@ -11,6 +11,7 @@
   <div class="alert error" role="alert">{{ error() }}</div>
 }
 
+<div class="category-tools">
 <form class="card category-add" (submit)="add($event)">
   <label for="new-category">New category</label>
   <div class="category-add-row">
@@ -19,14 +20,7 @@
   </div>
 </form>
 
-@if (loading()) {
-  <p class="muted" role="status">Loading categories…</p>
-} @else if (categories().length === 0) {
-  <div class="empty">
-    <p class="empty-title">No categories yet</p>
-    <p class="muted">Add one above. Users cannot create tickets without a category to choose.</p>
-  </div>
-} @else {
+@if (!loading() && categories().length > 0) {
   <div class="list-search">
     <label class="sr-only" for="category-search">Search categories</label>
     <input
@@ -37,6 +31,16 @@
       [value]="search()"
       (input)="search.set($any($event.target).value)"
     />
+  </div>
+}
+</div>
+
+@if (loading()) {
+  <p class="muted" role="status">Loading categories…</p>
+} @else if (categories().length === 0) {
+  <div class="empty">
+    <p class="empty-title">No categories yet</p>
+    <p class="muted">Add one above. Users cannot create tickets without a category to choose.</p>
   </div>
 }
 

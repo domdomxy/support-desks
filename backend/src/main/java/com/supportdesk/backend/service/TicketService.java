@@ -231,7 +231,8 @@ public class TicketService {
                 || contains(ticket.getRequesterName(), needle)
                 || contains(ticket.getRequesterEmail(), needle)
                 || (ticket.getCategory() != null && contains(ticket.getCategory().getName(), needle))
-                || needle.equals("#" + ticket.getId()); // "#12" finds ticket 12
+                || needle.equals("#" + ticket.getId())             // "#12" finds ticket 12
+                || needle.equals(String.valueOf(ticket.getId())); // so does "12"
     }
 
     private static boolean contains(String text, String needle) {

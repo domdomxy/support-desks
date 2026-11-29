@@ -37,7 +37,7 @@
         type="search"
         autocomplete="off"
         [value]="searchInput()"
-        [placeholder]="isAdmin() ? 'Title, description, requester or category' : 'Title, description or category'"
+        [placeholder]="isAdmin() ? 'Title, description, requester, category or #number' : 'Title, description, category or #number'"
         (input)="onSearch($any($event.target).value)"
       />
     </span>
@@ -167,6 +167,7 @@
             </td>
             <td><span [class]="'badge ' + t.priority">{{ t.priority.toLowerCase() }}</span></td>
             <td class="title-cell">
+              <span class="ticket-no" title="Ticket number">#{{ t.id }}</span>
               <a [routerLink]="['/tickets', t.id]">@for (s of highlight(t.title, searchTerm()); track $index) {@if (s.match) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</a>
               <span class="chip show-sm">{{ categoryLabel(t.category) }}</span>
               @if (isAdmin() && t.deletedByOwner) {

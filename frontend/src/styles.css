@@ -272,7 +272,9 @@ h2 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 600; line-height: 1.3; c
   width: 100%;
   padding: 1.5rem 1.75rem 3rem;
 }
-.container:has(app-account) {
+.container:has(app-account),
+.container:has(app-category-manager),
+.container:has(app-quick-reply-manager) {
   max-width: none;
   width: 100%;
   padding: 1.5rem 1.75rem 3rem;
@@ -487,6 +489,7 @@ tbody tr { transition: background 0.12s; }
 tbody tr:hover { background: var(--accent-soft); }
 tbody tr:last-child td { border-bottom: none; }
 td.title-cell a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.ticket-no { margin-right: 0.45rem; color: var(--muted); font-family: var(--font-mono); font-size: 0.78rem; font-weight: 500; }
 td.title-cell a:hover { color: var(--accent-strong); text-decoration: underline; }
 td.date { color: var(--muted); white-space: nowrap; font-family: var(--font-mono); font-size: 0.82rem; }
 
@@ -679,7 +682,17 @@ tbody tr.detail-row { background: var(--card-soft); }
 tbody tr.detail-row:hover { background: var(--card-soft); }
 .detail-body { padding: 0.25rem 0 0.25rem 1.75rem; max-width: 70ch; }
 .detail-body h3 { margin: 0 0 0.35rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-.detail-body .description { margin-bottom: 0.9rem; }
+.detail-body .description {
+  margin: 0 0 0.9rem;
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .confirm-text { color: var(--critical); font-weight: 600; font-size: 0.9rem; }
 
@@ -1368,7 +1381,12 @@ tbody tr.detail-row:hover { background: var(--card-soft); }
 
 /* ---------- Category manager ---------- */
 
-.category-add { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.25rem; }
+.category-tools { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
+.category-tools .list-search { margin: 0; }
+.category-add { display: flex; align-items: center; gap: 0.75rem; margin: 0; padding: 0.6rem 0.85rem; }
+.category-add > label { flex: none; }
+.category-add-row { flex: 1; min-width: 0; }
+@media (max-width: 688px) { .category-tools { grid-template-columns: 1fr; } .category-add { flex-wrap: wrap; } }
 .category-add > label { font-weight: 600; font-size: 0.92rem; }
 .category-add-row { display: flex; gap: 0.6rem; }
 .category-add-row input { flex: 1; min-width: 0; }

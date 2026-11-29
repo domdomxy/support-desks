@@ -68,6 +68,7 @@ class TicketListingTest {
         assertEquals(List.of(printer.getId()), ids(list(caller, false, "printer", 0, 10)));
         assertEquals(List.of(invoice.getId()), ids(list(caller, false, "  invoice ", 0, 10)));
         assertEquals(List.of(invoice.getId()), ids(list(caller, false, "#" + invoice.getId(), 0, 10)));
+        assertTrue(ids(list(caller, false, String.valueOf(invoice.getId()), 0, 10)).contains(invoice.getId())); // the bare number works too
         assertEquals(2, list(caller, false, "", 0, 10).totalItems());
         assertEquals(0, list(caller, false, "nothing like this", 0, 10).totalItems());
     }

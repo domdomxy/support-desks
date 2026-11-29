@@ -97,6 +97,16 @@ The message box of a chat window stays pinned at the bottom, however long the co
 no longer accepts new ones. Posting is limited to 30 messages per minute per user.
 Passwords are stored as salted PBKDF2 hashes. Tokens are JWTs signed with HMAC-SHA256 and expire after 60 minutes.
 
+### Attachments
+
+A ticket and each message of its conversation can carry up to 5 files of 5 MB each, and **only images and videos are accepted**: JPEG, PNG, GIF, WebP, MP4, WebM and MOV. Anything else (PDF, Word or Excel files, archives, programs, scripts, SVG, audio...) is refused.
+
+- The file picker of the Angular app shows only images and videos, and a file of another type is refused on the spot with a message that names it. This is a convenience: the API does not trust it.
+- The API decides from the **content** of each file (its first bytes), not from its name or from the content type sent by the browser. A program renamed to `holiday.png` is refused, and so is a real picture named `photo.txt`. The type that is stored and served back is the detected one.
+- A refused file answers **415** with a message that names the file. One refused file refuses the whole request: no message, and no ticket, is created.
+- Who may open an attachment is decided by the ticket it belongs to (a user gets 404 for a ticket that is not theirs).
+- Attachments added before this rule (any other type) stay readable, as downloads, but no new ones can be added.
+
 ### Notifications
 
 The bell in the top bar shows what happened on tickets since you last looked. The Angular app asks for news every 5 seconds.
@@ -156,6 +166,9 @@ These are development values. Before any real use, set the environment variables
 | PATCH | `/api/tickets/{id}/status` | Admin | Change status, body `{"status":"IN_PROGRESS"}` |
 | GET | `/api/tickets/{id}/messages` | Owner or admin | The conversation on a ticket, oldest first |
 | POST | `/api/tickets/{id}/messages` | Owner or admin | Add a message, body `{"body":"..."}` (409 if the ticket is closed) |
+| POST | `/api/tickets/with-attachments` | User | Create a ticket from a multipart form (`title`, `description`, `categoryId`, `files`). Images and videos only (415 otherwise) |
+| POST | `/api/tickets/{id}/messages/attachments` | Owner or admin | Add a message from a multipart form (`body`, `files`). Images and videos only (415 otherwise) |
+| GET | `/api/tickets/{id}/attachments/{attachmentId}` | Owner or admin | The file of an attachment |
 | GET | `/api/notifications` | Signed in | The latest 50 notifications of the caller and how many are unseen |
 | PATCH | `/api/notifications/{id}/seen` | Signed in | Mark one of the caller's notifications as seen (404 for anyone else's) |
 | POST | `/api/notifications/seen-all` | Signed in | Mark all of the caller's notifications as seen |

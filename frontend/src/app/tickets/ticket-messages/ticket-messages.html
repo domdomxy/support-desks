@@ -215,14 +215,15 @@
         #fileInput
         type="file"
         multiple
+        [accept]="accept"
         class="sr-only"
         (change)="onFilesSelected($event)"
       />
       <button
         type="button"
         class="btn attach-btn"
-        aria-label="Attach files"
-        title="Attach files"
+        aria-label="Attach images or videos"
+        title="Attach images or videos"
         [disabled]="sending()"
         (click)="fileInput.click()"
       >

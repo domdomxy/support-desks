@@ -128,8 +128,8 @@ describe('TicketForm', () => {
     const root = fixture.nativeElement as HTMLElement;
     const fileInput = root.querySelector('input[type="file"]') as HTMLInputElement;
     const files = [
-      new File(['abcd'], 'notes.pdf', { type: 'application/pdf' }),
-      new File(['xyz'], 'log.txt', { type: 'text/plain' }),
+      new File(['abcd'], 'clip.mp4', { type: 'video/mp4' }),
+      new File(['xyz'], 'screen.gif', { type: 'image/gif' }),
     ];
     Object.defineProperty(fileInput, 'files', { value: files, configurable: true });
     fileInput.dispatchEvent(new Event('change'));
@@ -137,13 +137,38 @@ describe('TicketForm', () => {
 
     const rows = root.querySelectorAll('.attachment-row');
     expect(rows.length).toBe(2);
-    expect(rows[0].textContent).toContain('notes.pdf');
-    expect(rows[0].textContent).toContain('PDF');
+    expect(rows[0].textContent).toContain('clip.mp4');
+    expect(rows[0].textContent).toContain('MP4');
     expect(root.querySelector('.attachment-count')?.textContent).toContain('2 of 5');
 
     (rows[0].querySelector('.remove-attachment') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(root.querySelectorAll('.attachment-row').length).toBe(1);
-    expect(root.querySelector('.attachment-row')?.textContent).toContain('log.txt');
+    expect(root.querySelector('.attachment-row')?.textContent).toContain('screen.gif');
+  });
+
+  it('only offers images and videos in the file picker', () => {
+    const fixture = create();
+    const fileInput = (fixture.nativeElement as HTMLElement).querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fileInput.accept).toContain('image/png');
+    expect(fileInput.accept).toContain('video/mp4');
+    expect(fileInput.accept).not.toContain('pdf');
+  });
+
+  it('refuses any file that is not an image or a video and tells why', () => {
+    const fixture = create();
+    const root = fixture.nativeElement as HTMLElement;
+    const fileInput = root.querySelector('input[type="file"]') as HTMLInputElement;
+    const files = [
+      new File(['img'], 'ok.png', { type: 'image/png' }),
+      new File(['abcd'], 'notes.pdf', { type: 'application/pdf' }),
+    ];
+    Object.defineProperty(fileInput, 'files', { value: files, configurable: true });
+    fileInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // nothing is selected, not even the allowed picture of the same selection
+    expect(root.querySelectorAll('.attachment-row').length).toBe(0);
+    expect(root.textContent).toContain('"notes.pdf" cannot be attached');
   });
 });

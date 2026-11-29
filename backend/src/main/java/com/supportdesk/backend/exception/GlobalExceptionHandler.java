@@ -74,6 +74,11 @@ public class GlobalExceptionHandler {
         return build(400, "Invalid value for parameter '" + ex.getName() + "'", null);
     }
 
+    @ExceptionHandler(UnsupportedAttachmentTypeException.class)
+    ResponseEntity<Map<String, Object>> unsupportedAttachment(UnsupportedAttachmentTypeException ex) {
+        return build(415, ex.getMessage(), null);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Map<String, Object>> illegalArgument(IllegalArgumentException ex) {
         return build(400, ex.getMessage(), null);

@@ -7,7 +7,9 @@ import com.supportdesk.backend.domain.TicketMessage;
 import com.supportdesk.backend.domain.User;
 import com.supportdesk.backend.dto.CreateTicketRequest;
 import com.supportdesk.backend.exception.NotFoundException;
+import com.supportdesk.backend.exception.UnsupportedAttachmentTypeException;
 import com.supportdesk.backend.repository.CategoryRepository;
+import com.supportdesk.backend.repository.TicketRepository;
 import com.supportdesk.backend.repository.UserRepository;
 import com.supportdesk.backend.security.AuthUser;
 import com.supportdesk.backend.security.PasswordHasher;
@@ -31,7 +33,13 @@ class TicketAttachmentTest {
     @Autowired TicketService ticketService;
     @Autowired UserRepository users;
     @Autowired CategoryRepository categories;
+    @Autowired TicketRepository tickets;
     @Autowired PasswordHasher hasher;
+
+    /** Smallest bytes that really start like a PNG, a JPEG and an MP4 file. */
+    private static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3 };
+    private static final byte[] JPEG = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F' };
+    private static final byte[] MP4 = { 0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 2, 0, 'i', 's', 'o', 'm' };
 
     @Test
     void uploadsAndDownloadsAttachmentsWithAccessControl() {
@@ -47,9 +55,9 @@ class TicketAttachmentTest {
         Ticket ticket = ticketService.create(ownerAuth, new CreateTicketRequest(
                 "Invoice screenshot", "See attached file", categoryId));
 
-        byte[] content = "hello-pdf-bytes".getBytes(StandardCharsets.UTF_8);
+        byte[] content = PNG;
         MockMultipartFile file = new MockMultipartFile(
-                "files", "invoice.pdf", "application/pdf", content);
+                "files", "invoice.png", "image/png", content);
 
         TicketMessage sent = ticketService.addMessageWithAttachments(
                 ownerAuth, ticket.getId(), "", List.of(file));
@@ -57,8 +65,8 @@ class TicketAttachmentTest {
         assertEquals("", sent.getBody());
         assertEquals(1, sent.getAttachments().size());
         TicketAttachment meta = sent.getAttachments().get(0);
-        assertEquals("invoice.pdf", meta.getOriginalFilename());
-        assertEquals("application/pdf", meta.getContentType());
+        assertEquals("invoice.png", meta.getOriginalFilename());
+        assertEquals("image/png", meta.getContentType());
         assertEquals(content.length, meta.getSizeBytes());
 
         List<TicketMessage> thread = ticketService.messagesOf(adminAuth, ticket.getId());
@@ -77,7 +85,7 @@ class TicketAttachmentTest {
     }
 
     @Test
-    void rejectsDangerousExtensionsAndEmptySubmissions() {
+    void rejectsEverythingThatIsNotAnImageOrAVideo() {
         User owner = createUser("Owner2", Role.USER);
         Long categoryId = categories.findAll().get(0).getId();
         AuthUser ownerAuth = new AuthUser(owner.getId(), Role.USER);
@@ -85,14 +93,64 @@ class TicketAttachmentTest {
         Ticket ticket = ticketService.create(ownerAuth, new CreateTicketRequest(
                 "Upload check", "Testing validation", categoryId));
 
-        MockMultipartFile exe = new MockMultipartFile(
-                "files", "malware.exe", "application/octet-stream", new byte[] { 1, 2, 3 });
+        List<MockMultipartFile> refused = List.of(
+                new MockMultipartFile("files", "malware.exe", "application/octet-stream", new byte[] { 'M', 'Z', 1, 2 }),
+                new MockMultipartFile("files", "invoice.pdf", "application/pdf", "%PDF-1.7 hello".getBytes(StandardCharsets.UTF_8)),
+                new MockMultipartFile("files", "notes.txt", "text/plain", "plain text".getBytes(StandardCharsets.UTF_8)),
+                new MockMultipartFile("files", "logo.svg", "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes(StandardCharsets.UTF_8)),
+                // a program renamed to look like a picture, with a lying content type
+                new MockMultipartFile("files", "holiday.png", "image/png", new byte[] { 'M', 'Z', 1, 2, 3 }),
+                // a real picture whose name carries another extension
+                new MockMultipartFile("files", "photo.txt", "image/png", PNG));
 
-        assertThrows(IllegalArgumentException.class,
-                () -> ticketService.addMessageWithAttachments(ownerAuth, ticket.getId(), "hi", List.of(exe)));
+        for (MockMultipartFile file : refused) {
+            assertThrows(UnsupportedAttachmentTypeException.class,
+                    () -> ticketService.addMessageWithAttachments(ownerAuth, ticket.getId(), "hi", List.of(file)),
+                    file.getOriginalFilename());
+        }
+
+        // one forbidden file spoils the whole message: nothing is stored, not even the allowed picture
+        MockMultipartFile good = new MockMultipartFile("files", "ok.png", "image/png", PNG);
+        assertThrows(UnsupportedAttachmentTypeException.class,
+                () -> ticketService.addMessageWithAttachments(ownerAuth, ticket.getId(), "hi",
+                        List.of(good, refused.get(1))));
+        assertEquals(1, ticketService.messagesOf(ownerAuth, ticket.getId()).size()); // only the automated receipt
 
         assertThrows(IllegalArgumentException.class,
                 () -> ticketService.addMessageWithAttachments(ownerAuth, ticket.getId(), "   ", List.of()));
+    }
+
+    @Test
+    void acceptsImagesAndVideosAndStoresTheDetectedType() {
+        User owner = createUser("Owner3", Role.USER);
+        Long categoryId = categories.findAll().get(0).getId();
+        AuthUser ownerAuth = new AuthUser(owner.getId(), Role.USER);
+        Ticket ticket = ticketService.create(ownerAuth, new CreateTicketRequest(
+                "Media check", "Pictures and videos are fine", categoryId));
+
+        TicketMessage sent = ticketService.addMessageWithAttachments(ownerAuth, ticket.getId(), "", List.of(
+                // the browser said application/octet-stream, the content says JPEG: the content wins
+                new MockMultipartFile("files", "photo.jpg", "application/octet-stream", JPEG),
+                new MockMultipartFile("files", "clip.mp4", "video/mp4", MP4)));
+
+        assertEquals(2, sent.getAttachments().size());
+        assertEquals("image/jpeg", sent.getAttachments().get(0).getContentType());
+        assertEquals("video/mp4", sent.getAttachments().get(1).getContentType());
+    }
+
+    @Test
+    void refusedFilesDoNotCreateATicket() {
+        User owner = createUser("Owner4", Role.USER);
+        Long categoryId = categories.findAll().get(0).getId();
+        AuthUser ownerAuth = new AuthUser(owner.getId(), Role.USER);
+        long before = tickets.count();
+
+        MockMultipartFile pdf = new MockMultipartFile(
+                "files", "report.pdf", "application/pdf", "%PDF-1.7 hello".getBytes(StandardCharsets.UTF_8));
+
+        assertThrows(UnsupportedAttachmentTypeException.class, () -> ticketService.createWithAttachments(
+                ownerAuth, "Bug in billing", "Attached the report as a PDF.", categoryId, List.of(pdf)));
+        assertEquals(before, tickets.count());
     }
 
     @Test
@@ -102,7 +160,7 @@ class TicketAttachmentTest {
         Long categoryId = categories.findAll().get(0).getId();
 
         MockMultipartFile img = new MockMultipartFile(
-                "files", "screen.png", "image/png", new byte[] { 10, 20, 30 });
+                "files", "screen.png", "image/png", PNG);
 
         Ticket created = ticketService.createWithAttachments(
                 new AuthUser(owner.getId(), Role.USER),

@@ -1,6 +1,7 @@
 import { Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CategoryService } from '../../core/category.service';
+import { ATTACHMENT_ACCEPT, ATTACHMENT_HINT, attachmentTypeError } from '../../core/attachment-rules';
 import { errorMessage } from '../../core/http-error';
 import { Category, Ticket } from '../../core/ticket.model';
 import { TicketService } from '../../core/ticket.service';
@@ -41,6 +42,8 @@ export class TicketForm implements OnInit {
     this.pendingFiles().map((file) => ({ file, previewUrl: this.previewUrls.get(file) ?? null })),
   );
   protected readonly maxFiles = TicketForm.MAX_FILES;
+  protected readonly accept = ATTACHMENT_ACCEPT;
+  protected readonly hint = ATTACHMENT_HINT;
 
   constructor() {
     this.destroyRef.onDestroy(() => this.previewUrls.forEach((url) => URL.revokeObjectURL(url)));
@@ -59,6 +62,11 @@ export class TicketForm implements OnInit {
     input.value = '';
     if (selected.length === 0) return;
 
+    const typeError = attachmentTypeError(selected);
+    if (typeError) {
+      this.error.set(typeError);
+      return;
+    }
     const current = this.pendingFiles();
     if (current.length + selected.length > TicketForm.MAX_FILES) {
       this.error.set(`You can attach up to ${TicketForm.MAX_FILES} files.`);

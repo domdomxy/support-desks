@@ -209,6 +209,29 @@ describe('TicketMessages', () => {
     expect(root.querySelector('.media-single .media-badge')?.textContent).toContain('Picture');
   });
 
+  it('refuses files that are not images or videos', async () => {
+    const fixture = TestBed.createComponent(TicketMessages);
+    fixture.componentRef.setInput('ticketId', 7);
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 20));
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${API_URL}/tickets/7/messages`).flush([]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const fileInput = root.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fileInput.accept).toContain('video/mp4');
+    expect(fileInput.accept).not.toContain('pdf');
+
+    const file = new File(['%PDF'], 'invoice.pdf', { type: 'application/pdf' });
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
+    fileInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(root.querySelector('.pending-attachments')).toBeNull();
+    expect(root.textContent).toContain('"invoice.pdf" cannot be attached');
+  });
+
   it('displays multiple picture or video attachments as an interactive stack', async () => {
     const fixture = TestBed.createComponent(TicketMessages);
     fixture.componentRef.setInput('ticketId', 7);

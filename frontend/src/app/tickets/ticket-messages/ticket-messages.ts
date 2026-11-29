@@ -8,6 +8,7 @@ import { highlight, matcher } from '../../core/highlight';
 import { errorMessage } from '../../core/http-error';
 import { NotificationService } from '../../core/notification.service';
 import { TicketAttachment, TicketMessage } from '../../core/ticket.model';
+import { ATTACHMENT_ACCEPT, attachmentTypeError } from '../../core/attachment-rules';
 import { TicketService } from '../../core/ticket.service';
 import { TimeAgoPipe } from '../../core/time-ago.pipe';
 
@@ -94,6 +95,7 @@ export class TicketMessages {
   protected readonly error = computed(() => this.sendError() ?? this.conversation()?.error() ?? null);
   protected readonly sending = signal(false);
   protected readonly pendingFiles = signal<File[]>([]);
+  protected readonly accept = ATTACHMENT_ACCEPT;
   protected readonly draftText = signal('');
   protected readonly mediaUrls = signal<Record<number, string>>({});
   protected readonly stackIndex = signal<Record<number, number>>({});
@@ -157,6 +159,11 @@ export class TicketMessages {
     input.value = '';
     if (selected.length === 0) return;
 
+    const typeError = attachmentTypeError(selected);
+    if (typeError) {
+      this.sendError.set(typeError);
+      return;
+    }
     const current = this.pendingFiles();
     if (current.length + selected.length > MAX_FILES) {
       this.sendError.set(`You can attach up to ${MAX_FILES} files per message.`);

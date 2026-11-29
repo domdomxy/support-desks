@@ -16,6 +16,7 @@ import com.supportdesk.backend.exception.ConflictException;
 import com.supportdesk.backend.exception.ForbiddenException;
 import com.supportdesk.backend.exception.NotFoundException;
 import com.supportdesk.backend.exception.UnauthorizedException;
+import com.supportdesk.backend.exception.UnsupportedAttachmentTypeException;
 import com.supportdesk.backend.pipeline.PriorityClassifier;
 import com.supportdesk.backend.pipeline.StatusWorkflow;
 import com.supportdesk.backend.pipeline.TicketPipeline;
@@ -37,7 +38,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -54,9 +54,6 @@ public class TicketService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_ATTACHMENTS_PER_MESSAGE = 5;
     private static final long MAX_ATTACHMENT_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> BLOCKED_EXTENSIONS = Set.of(
-            "exe", "bat", "cmd", "sh", "msi", "ps1", "vbs", "js", "html", "htm", "svg"
-    );
 
     /** Posted in every new ticket's conversation, and when a ticket is closed. */
     static final String RECEIVED_TEXT = "Thanks for contacting support. We have received your ticket and a member of the team "
@@ -425,7 +422,7 @@ public class TicketService {
             if (file.getSize() > MAX_ATTACHMENT_BYTES) {
                 throw new IllegalArgumentException("Each attachment must be 5 MB or smaller");
             }
-            validateExtension(sanitizeFilename(file.getOriginalFilename()));
+            requireMediaType(file); // only images and videos, checked on the real content
         }
     }
 
@@ -433,9 +430,7 @@ public class TicketService {
         List<TicketAttachment> savedAttachments = new ArrayList<>();
         for (MultipartFile file : files) {
             String filename = sanitizeFilename(file.getOriginalFilename());
-            String contentType = file.getContentType() != null && !file.getContentType().isBlank()
-                    ? file.getContentType()
-                    : "application/octet-stream";
+            String contentType = requireMediaType(file); // the detected type, not the one the browser claimed
             try {
                 TicketAttachment entity = new TicketAttachment(
                         ticketId, messageId, filename, contentType, file.getBytes());
@@ -503,13 +498,24 @@ public class TicketService {
         return base.length() > 255 ? base.substring(0, 255) : base;
     }
 
-    private static void validateExtension(String filename) {
-        int dot = filename.lastIndexOf('.');
-        if (dot < 0 || dot == filename.length() - 1) return;
-        String ext = filename.substring(dot + 1).toLowerCase(Locale.ROOT);
-        if (BLOCKED_EXTENSIONS.contains(ext)) {
-            throw new IllegalArgumentException("File type ." + ext + " is not allowed for security reasons");
+    /**
+     * Tickets accept images and videos only. The type is read from the file's content (so a program renamed
+     * to "photo.png" is refused) and the file name must not carry any other extension.
+     * Returns the detected media type, which is what gets stored and served back.
+     */
+    private static String requireMediaType(MultipartFile file) {
+        String filename = sanitizeFilename(file.getOriginalFilename());
+        byte[] content;
+        try {
+            content = file.getBytes();
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Could not read uploaded file: " + filename);
         }
+        String detected = AttachmentTypeDetector.detect(content);
+        if (detected == null || !AttachmentTypeDetector.hasAllowedExtension(filename)) {
+            throw new UnsupportedAttachmentTypeException(filename);
+        }
+        return detected;
     }
 
     /** A ticket its requester deleted stays readable for the admins, but nobody can act on it any more. */

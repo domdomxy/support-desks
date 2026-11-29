@@ -39,14 +39,15 @@
       #fileInput
       type="file"
       multiple
+      [accept]="accept"
       class="sr-only"
       (change)="onFilesSelected($event)"
     />
     <div class="form-attach-row">
       <button type="button" class="btn sm" [disabled]="submitting()" (click)="fileInput.click()">
-        Attach files
+        Attach images or videos
       </button>
-      <span class="muted">Optional · up to 5 files (5 MB each)</span>
+      <span class="muted">Optional · {{ hint }} · up to 5 files (5 MB each)</span>
     </div>
 
     @if (pendingFiles().length > 0) {
